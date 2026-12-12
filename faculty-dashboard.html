@@ -1,118 +1,139 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="NXTURE Faculty Dashboard - Campus Event OS">
 <title>Faculty Dashboard | NXTURE</title>
-<link rel="stylesheet" href="css/style.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/student-dashboard.css">
 <style>
-:root{--ink:#17332e;--muted:#71817d;--line:#dfeae7;--soft:#f5faf9;--accent:#16796b}body{margin:0;background:#f6faf9;color:var(--ink);font-family:Inter,Arial,sans-serif}.faculty-shell{display:grid;grid-template-columns:240px 1fr;min-height:100vh}.faculty-side{background:#173a34;color:#fff;padding:28px 20px;position:sticky;top:0;height:100vh;box-sizing:border-box}.brand{font-size:24px;font-weight:800;letter-spacing:-.5px}.tag{font-size:11px;color:#b9d1cc;margin-top:5px;line-height:1.5}.nav{margin-top:40px;display:grid;gap:7px}.nav button{border:0;background:transparent;color:#cfe1dd;text-align:left;padding:12px 13px;border-radius:9px;cursor:pointer;font-size:14px}.nav button.active,.nav button:hover{background:#24574e;color:#fff}.faculty-main{padding:34px;max-width:1300px;width:100%;box-sizing:border-box}.top{display:flex;justify-content:space-between;gap:20px;align-items:flex-start;margin-bottom:28px}.eyebrow{font-size:10px;letter-spacing:2px;font-weight:800;color:var(--accent)}h1{font-size:34px;margin:7px 0 6px;letter-spacing:-1px}h2,h3{margin:0}.top p{color:var(--muted);margin:0}.signout{border:1px solid var(--line);background:#fff;padding:10px 15px;border-radius:9px;cursor:pointer}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px}.stat{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px}.stat span{font-size:12px;color:var(--muted)}.stat strong{display:block;font-size:28px;margin-top:8px}.panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px;margin-bottom:18px}.panel-head{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:18px}.event-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}.event-card{border:1px solid var(--line);border-radius:13px;overflow:hidden;background:#fff}.event-card img{width:100%;height:150px;object-fit:cover}.event-body{padding:17px}.pill{display:inline-block;padding:5px 8px;border-radius:999px;background:#eef7f4;color:#16796b;font-size:11px;font-weight:800}.event-body h3{margin:10px 0 6px}.event-body p{color:var(--muted);font-size:13px;line-height:1.5}.meta{display:flex;flex-wrap:wrap;gap:10px;color:#5d716c;font-size:12px}.table-wrap{overflow:auto}.table{width:100%;border-collapse:collapse;min-width:850px}.table th,.table td{padding:13px 10px;border-bottom:1px solid #edf2f0;text-align:left;font-size:13px}.table th{font-size:10px;letter-spacing:1px;color:#758681}.badge{display:inline-block;padding:5px 8px;border-radius:999px;background:#eef7f4;color:#16796b;font-size:11px;font-weight:800}.action{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 10px;cursor:pointer}.action.primary{background:#173a34;color:#fff;border-color:#173a34}.empty{padding:35px;text-align:center;border:1px dashed #cfe0dc;border-radius:12px;color:var(--muted)}.toast{position:fixed;right:22px;bottom:22px;background:#173a34;color:#fff;padding:12px 16px;border-radius:9px;opacity:0;transform:translateY(10px);pointer-events:none;transition:.2s}.toast.show{opacity:1;transform:none}.mobile-nav{display:none}@media(max-width:900px){.faculty-shell{grid-template-columns:1fr}.faculty-side{position:static;height:auto;padding:18px}.nav{display:flex;overflow:auto;margin-top:18px}.nav button{white-space:nowrap}.faculty-main{padding:22px}.stats{grid-template-columns:repeat(2,1fr)}.event-grid{grid-template-columns:1fr}}@media(max-width:560px){.top{flex-direction:column}.stats{grid-template-columns:1fr}.faculty-main{padding:16px}}
-
-.scanner-layout{display:grid;grid-template-columns:minmax(280px,520px) 1fr;gap:20px;align-items:start}.scanner-actions{display:flex;gap:10px;margin-top:12px}.scan-result{border:1px dashed #cfe0dc;border-radius:12px;padding:18px;min-height:120px;background:#fbfefd;color:#65746f}.scan-result.success{border-style:solid;background:#eef8f5;color:#175d50}.scan-result.error{border-style:solid;background:#fff5f2;color:#9b4a36}#faculty-qr-reader{width:100%;min-height:280px;border:1px solid #dce8e4;border-radius:14px;overflow:hidden;background:#f7faf9}#faculty-qr-reader video{width:100%!important;border-radius:14px}@media(max-width:900px){.scanner-layout{grid-template-columns:1fr}}
-
-.ai-fab{position:fixed;right:24px;bottom:24px;width:58px;height:58px;border:0;border-radius:50%;background:#173a34;color:#fff;font-weight:900;letter-spacing:.3px;box-shadow:0 12px 30px rgba(23,58,52,.25);cursor:pointer;z-index:120;display:grid;place-items:center}.ai-fab:hover{transform:translateY(-2px)}
-.ai-panel{position:fixed;right:24px;bottom:92px;width:min(340px,calc(100vw - 30px));height:min(470px,calc(100vh - 120px));background:#fff;border:1px solid #dfeae6;border-radius:18px;box-shadow:0 20px 55px rgba(20,50,44,.20);z-index:119;display:flex;flex-direction:column;overflow:hidden}.ai-panel[hidden]{display:none}.ai-panel-head{padding:14px 15px;background:#f4faf8;border-bottom:1px solid #e4eeeb;display:flex;align-items:center;justify-content:space-between;gap:10px}.ai-panel-head strong{display:block;color:#153d35;font-size:14px}.ai-panel-head small{display:block;color:#75837f;font-size:10px;margin-top:3px}.ai-panel-head button{border:0;background:transparent;font-size:24px;color:#64736e;cursor:pointer}.ai-messages{flex:1;overflow:auto;padding:13px;display:flex;flex-direction:column;gap:9px;background:#fbfdfc}.ai-message{max-width:88%;padding:10px 12px;border-radius:13px;white-space:pre-line;font-size:12px;line-height:1.5}.ai-bot{align-self:flex-start;background:#edf7f4;color:#29443e;border-top-left-radius:5px}.ai-user{align-self:flex-end;background:#173a34;color:#fff;border-top-right-radius:5px}.ai-form{display:flex;gap:7px;padding:10px;border-top:1px solid #e4eeeb;background:#fff}.ai-form input{min-width:0;flex:1;border:1px solid #d5e3df;border-radius:9px;padding:9px 10px;outline:none;font-size:12px}.ai-form button{border:0;border-radius:9px;padding:0 12px;background:#173a34;color:#fff;font-size:12px;font-weight:800;cursor:pointer}.ai-form button:disabled{opacity:.55}.ai-note{padding:0 11px 10px;color:#899590;font-size:9px;line-height:1.35;background:#fff}@media(max-width:560px){.ai-fab{right:15px;bottom:15px}.ai-panel{right:15px;bottom:82px;width:min(340px,calc(100vw - 30px));height:min(470px,calc(100vh - 105px))}}
-
-/* NXTURE shared dashboard design system */
-:root{
-  --ink:#16263b;--muted:#738194;--line:#e1eaee;--soft:#f4f8f9;
-  --accent:#12afa7;--accent-dark:#0b8f89;--navy:#08264a;--navy-deep:#061d3a;
-  --orange:#f4774c;--surface:#fff;
-}
-*{box-sizing:border-box}
-body{min-height:100vh;background:var(--soft);color:var(--ink);font-family:"Inter",Arial,sans-serif}
-.faculty-shell{display:block;min-height:100vh}
-.faculty-side{
- position:fixed;inset:0 auto 0 0;z-index:40;width:245px;height:100vh;
- display:flex;flex-direction:column;padding:28px 17px 18px;
- color:#fff;background:linear-gradient(165deg,#071f3e,#092b50 70%,#0a4d5b);
- box-shadow:8px 0 28px rgba(8,38,74,.06)
-}
-.faculty-side .brand{display:flex;align-items:center;gap:10px;padding:0 10px;font-size:22px;font-weight:800;letter-spacing:-.7px}
-.faculty-side .brand:before{content:"";width:27px;height:29px;display:inline-block;flex:0 0 27px;border-radius:8px;background:linear-gradient(110deg,#23c7ba 0 27%,transparent 27% 37%,#1a9ec3 37% 64%,transparent 64% 73%,#0d6f9b 73%);transform:skewY(-12deg)}
-.faculty-side .tag{margin:5px 0 0 47px;color:rgba(255,255,255,.55);font-size:9px;line-height:1.5}
-.faculty-side .nav{display:grid;gap:5px;margin-top:48px}
-.faculty-side .nav button{min-height:45px;display:flex;align-items:center;padding:0 13px;border:0;border-radius:8px;color:rgba(255,255,255,.63);background:transparent;font-size:12px;font-weight:500;transition:background .2s,color .2s}
-.faculty-side .nav button:before{content:"";width:7px;height:7px;margin-right:13px;border:1.5px solid #5edbd3;border-radius:2px;transform:rotate(45deg)}
-.faculty-side .nav button.active,.faculty-side .nav button:hover{color:#fff;background:rgba(30,194,184,.14);box-shadow:inset 3px 0 0 #3bd0c6}
-.faculty-main{width:calc(100% - 245px);max-width:none;margin-left:245px;padding:0 42px 60px}
-.top{min-height:86px;align-items:center;margin:0 -42px 32px;padding:18px 42px;border-bottom:1px solid var(--line);background:rgba(255,255,255,.94);backdrop-filter:blur(12px)}
-.eyebrow{color:var(--accent-dark);font-size:9px;letter-spacing:1.4px}
-.top h1{margin:3px 0;font-size:20px;letter-spacing:-.5px;color:var(--ink)}
-.top p{font-size:10px;color:var(--muted)}
-.signout{min-height:37px;padding:0 15px;border:1px solid var(--line);border-radius:8px;color:#687789;background:#fff;font-size:10px;font-weight:700;transition:.2s}
-.signout:hover{border-color:#12afa7;color:#0b8f89;background:#f5fcfb}
-.stats{grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin-bottom:20px}
-.stat{position:relative;min-height:115px;padding:19px;border:1px solid var(--line);border-radius:12px;background:#fff;box-shadow:0 4px 14px rgba(20,47,70,.025);transition:transform .2s,box-shadow .2s}
-.stat:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(20,47,70,.07)}
-.stat span{color:#7d8998;font-size:9px;font-weight:600;letter-spacing:.2px}
-.stat strong{margin-top:8px;color:var(--ink);font-size:25px;letter-spacing:-.7px}
-.panel{padding:22px;border:1px solid var(--line);border-radius:13px;background:#fff;box-shadow:0 4px 14px rgba(20,47,70,.025)}
-.panel-head{align-items:center;margin-bottom:19px}
-.panel-head h2{color:var(--ink);font-size:16px;letter-spacing:-.3px}
-.panel-head p{margin-top:7px;line-height:1.6}
-.event-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
-.event-card{border:1px solid var(--line);border-radius:12px;background:#fff;transition:transform .2s,box-shadow .2s,border-color .2s}
-.event-card:hover{transform:translateY(-2px);border-color:#c9e5e1;box-shadow:0 12px 25px rgba(20,47,70,.07)}
-.event-card img{height:165px}
-.event-body{padding:17px}
-.pill,.badge{border-radius:999px;color:#0b8f89;background:#e2f7f5;font-size:9px;font-weight:800;letter-spacing:.2px}
-.event-body h3{margin:11px 0 7px;color:var(--ink);font-size:15px;letter-spacing:-.25px}
-.event-body p{color:var(--muted);font-size:11px;line-height:1.6}
-.meta{margin-top:12px;color:#687789;font-size:10px;gap:9px 13px}
-.table-wrap{border:1px solid var(--line);border-radius:10px}
-.table{min-width:850px}
-.table th{padding:13px 11px;border-bottom:1px solid var(--line);color:#8a96a3;background:#f8fafb;font-size:8px;letter-spacing:.8px;white-space:nowrap}
-.table td{padding:14px 11px;border-bottom:1px solid #edf1f3;color:#526174;font-size:10px;line-height:1.5;vertical-align:middle}
-.table tr:last-child td{border-bottom:0}
-.table td strong{color:var(--ink)}
-.action{min-height:31px;padding:7px 11px;border:1px solid var(--line);border-radius:7px;color:#687789;background:#fff;font-size:9px;font-weight:700;transition:.2s}
-.action:hover{border-color:#12afa7;color:#0b8f89}
-.action.primary{border-color:#0b8f89;color:#fff;background:linear-gradient(135deg,#12afa7,#0b8f89)}
-.action.primary:hover{filter:brightness(.96)}
-.action:disabled{opacity:.45;cursor:not-allowed}
-.empty{padding:38px 24px;border:1px dashed #d5e3e8;border-radius:11px;background:#fbfdfd;color:#84919e;font-size:11px;line-height:1.6}
-.toast{border:1px solid rgba(255,255,255,.12);border-radius:10px;background:#08264a;box-shadow:0 12px 30px rgba(8,38,74,.2);font-size:11px}
-.ai-fab{width:52px;height:52px;border:3px solid #e1f5f2;background:linear-gradient(145deg,#12afa7,#0b777c);box-shadow:0 10px 28px rgba(11,143,137,.25);font-size:12px}
-.ai-panel{border-color:var(--line);box-shadow:0 20px 55px rgba(8,38,74,.16)}
-@media(max-width:900px){
- .faculty-side{position:relative;inset:auto;width:100%;height:auto;padding:18px 20px}
- .faculty-side .nav{display:flex;overflow-x:auto;margin-top:17px}
- .faculty-side .nav button{white-space:nowrap;flex:0 0 auto}
- .faculty-main{width:100%;margin:0;padding:0 22px 40px}
- .top{margin:0 -22px 25px;padding:17px 22px}
- .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
- .event-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
-}
-@media(max-width:560px){
- .faculty-main{padding:0 15px 30px}
- .top{margin:0 -15px 20px;padding:15px;align-items:flex-start}
- .top h1{font-size:18px}
- .stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
- .stat{min-height:98px;padding:14px}
- .stat strong{font-size:22px}
- .event-grid{grid-template-columns:1fr}
- .panel{padding:16px}
- .panel-head{align-items:flex-start}
- .signout{padding:0 11px}
- .faculty-side .nav button{padding:0 10px;font-size:11px}
-}
-
+.faculty-section[hidden]{display:none!important}
+.faculty-dashboard-content{max-width:1480px;margin:0 auto;padding:35px 42px 60px}
+.faculty-welcome{display:flex;align-items:flex-end;justify-content:space-between;gap:22px;margin-bottom:27px}
+.faculty-welcome h2{margin-top:5px;font-size:28px;line-height:1.15;letter-spacing:-1px;color:var(--text)}
+.faculty-welcome h2 span{color:var(--teal-dark)}
+.faculty-welcome p{margin-top:7px;color:var(--muted);font-size:11px;line-height:1.6}
+.faculty-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin-bottom:20px}
+.faculty-stat{min-height:112px;display:flex;align-items:center;gap:13px;padding:17px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.faculty-stat-icon{width:38px;height:38px;flex:0 0 auto;display:grid;place-items:center;border-radius:10px;font-size:16px;font-weight:700}
+.faculty-stat-icon.teal{color:#0d9f97;background:#e2f7f5}
+.faculty-stat-icon.orange{color:#e9784e;background:#fff0e9}
+.faculty-stat-icon.purple{color:#7769cf;background:#eeecfc}
+.faculty-stat-icon.green{color:#369969;background:#e6f6ed}
+.faculty-stat span{display:block;color:#7d8998;font-size:9px}
+.faculty-stat strong{display:block;margin-top:2px;color:var(--text);font-size:23px;line-height:1.1}
+.faculty-panel{padding:22px;border:1px solid var(--line);border-radius:13px;background:#fff;margin-bottom:18px}
+.faculty-panel-heading{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-bottom:18px}
+.faculty-panel-heading h2{margin-top:4px;font-size:16px;letter-spacing:-.3px}
+.faculty-panel-heading p{margin-top:7px;color:var(--muted);font-size:10px;line-height:1.6}
+.faculty-eyebrow,.faculty-section-label{color:var(--teal-dark);font-size:9px;font-weight:800;letter-spacing:1.4px}
+.faculty-event-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.faculty-event-card{overflow:hidden;border:1px solid var(--line);border-radius:12px;background:#fff;transition:transform .2s,box-shadow .2s}
+.faculty-event-card:hover{transform:translateY(-2px);box-shadow:0 12px 25px rgba(20,47,70,.07)}
+.faculty-event-card>img{display:block;width:100%;height:165px;object-fit:cover;background:#eef4f5}
+.faculty-event-body{padding:17px}
+.faculty-event-body h3{margin:11px 0 7px;color:var(--text);font-size:15px;letter-spacing:-.25px}
+.faculty-event-body p{color:var(--muted);font-size:11px;line-height:1.6}
+.faculty-event-meta{display:flex;flex-wrap:wrap;gap:9px 13px;margin-top:12px;color:#687789;font-size:10px}
+.faculty-pill,.faculty-badge{display:inline-flex;padding:5px 8px;border-radius:999px;color:#0b8f89;background:#e2f7f5;font-size:9px;font-weight:800;letter-spacing:.2px}
+.faculty-table-wrap{overflow:auto;border:1px solid var(--line);border-radius:10px}
+.faculty-table{width:100%;min-width:850px;border-collapse:collapse}
+.faculty-table th{padding:13px 11px;border-bottom:1px solid var(--line);color:#8a96a3;background:#f8fafb;font-size:8px;letter-spacing:.8px;text-align:left;white-space:nowrap}
+.faculty-table td{padding:14px 11px;border-bottom:1px solid #edf1f3;color:#526174;font-size:10px;line-height:1.5;vertical-align:middle}
+.faculty-table tr:last-child td{border-bottom:0}
+.faculty-table td strong{color:var(--text)}
+.faculty-action{min-height:31px;padding:7px 11px;border:1px solid var(--line);border-radius:7px;color:#687789;background:#fff;font-size:9px;font-weight:700;cursor:pointer}
+.faculty-action:hover{border-color:#12afa7;color:#0b8f89}
+.faculty-action.primary{border-color:#0b8f89;color:#fff;background:linear-gradient(135deg,#12afa7,#0b8f89)}
+.faculty-action:disabled{opacity:.45;cursor:not-allowed}
+.faculty-empty{min-height:170px;display:flex;align-items:center;justify-content:center;flex-direction:column;padding:30px 24px;border:1px dashed #d5e3e8;border-radius:11px;background:#fbfdfd;color:#84919e;font-size:11px;line-height:1.6;text-align:center}
+.scanner-layout{display:grid;grid-template-columns:minmax(280px,520px) 1fr;gap:20px;align-items:start}
+.scanner-actions{display:flex;gap:10px;margin-top:12px}
+.scan-result{border:1px dashed #d5e3e8;border-radius:12px;padding:18px;min-height:120px;background:#fbfdfd;color:#65746f;font-size:11px;line-height:1.6}
+.scan-result.success{border-style:solid;background:#eef8f5;color:#175d50}
+.scan-result.error{border-style:solid;background:#fff5f2;color:#9b4a36}
+#faculty-qr-reader{width:100%;min-height:280px;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#f7faf9}
+#faculty-qr-reader video{width:100%!important;border-radius:14px}
+.signout{min-height:37px;padding:0 15px;border:1px solid var(--line);border-radius:8px;color:#687789;background:#fff;font-size:10px;font-weight:700;cursor:pointer}
+.signout:hover{border-color:var(--teal);color:var(--teal-dark)}
+.ai-fab{position:fixed;right:24px;bottom:24px;width:52px;height:52px;border:3px solid #e1f5f2;border-radius:50%;color:#fff;background:linear-gradient(145deg,#12afa7,#0b777c);box-shadow:0 10px 28px rgba(11,143,137,.25);font-size:12px;font-weight:800;cursor:pointer;z-index:120}
+.ai-panel{position:fixed;right:24px;bottom:90px;width:min(340px,calc(100vw - 30px));height:min(470px,calc(100vh - 120px));display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--line);border-radius:18px;background:#fff;box-shadow:0 20px 55px rgba(8,38,74,.16);z-index:119}
+.ai-panel[hidden]{display:none}
+.ai-panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 15px;border-bottom:1px solid #e4eeeb;background:#f4faf8}
+.ai-panel-head strong{display:block;color:#153d35;font-size:14px}
+.ai-panel-head small{display:block;margin-top:3px;color:#75837f;font-size:10px}
+.ai-panel-head button{border:0;background:transparent;font-size:24px;color:#64736e;cursor:pointer}
+.ai-messages{flex:1;overflow:auto;padding:13px;display:flex;flex-direction:column;gap:9px;background:#fbfdfc}
+.ai-message{max-width:88%;padding:10px 12px;border-radius:13px;white-space:pre-line;font-size:12px;line-height:1.5}
+.ai-bot{align-self:flex-start;border-top-left-radius:5px;background:#edf7f4;color:#29443e}
+.ai-user{align-self:flex-end;border-top-right-radius:5px;background:#173a34;color:#fff}
+.ai-form{display:flex;gap:7px;padding:10px;border-top:1px solid #e4eeeb;background:#fff}
+.ai-form input{min-width:0;flex:1;padding:9px 10px;border:1px solid #d5e3df;border-radius:9px;font-size:12px}
+.ai-form button{padding:0 12px;border:0;border-radius:9px;background:#0b8f89;color:#fff;font-size:12px;font-weight:800;cursor:pointer}
+.ai-note{padding:0 11px 10px;background:#fff;color:#899590;font-size:9px;line-height:1.35}
+.toast{position:fixed;right:25px;bottom:25px;z-index:130;max-width:330px;padding:11px 15px;border:1px solid #d5e9e7;border-radius:8px;color:#196d68;background:#effaf8;box-shadow:0 12px 35px rgba(20,55,70,.12);font-size:10px;opacity:0;transform:translateY(12px);pointer-events:none;transition:.2s}
+.toast.show{opacity:1;transform:translateY(0)}
+@media(max-width:1150px){.faculty-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:850px){.faculty-side{transform:translateX(-100%);transition:transform .25s ease}.faculty-side.open{transform:translateX(0)}.faculty-main{width:100%;margin-left:0}.faculty-dashboard-content{padding:25px 20px 45px}.faculty-mobile-menu{width:35px;height:35px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:4px;margin-right:12px;border:1px solid var(--line);border-radius:8px;background:#fff}.faculty-mobile-menu span{width:15px;height:2px;background:#627284}.faculty-topbar{justify-content:flex-start}.faculty-topbar-right{margin-left:auto}.scanner-layout{grid-template-columns:1fr}}
+@media(min-width:851px){.faculty-mobile-menu{display:none}}
+@media(max-width:650px){.faculty-dashboard-content{padding:22px 15px 35px}.faculty-welcome{align-items:flex-start;flex-direction:column}.faculty-welcome h2{font-size:23px}.faculty-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.faculty-stat{min-height:98px;padding:12px;gap:9px}.faculty-stat strong{font-size:20px}.faculty-event-grid{grid-template-columns:1fr}.faculty-panel{padding:16px}.faculty-panel-heading{align-items:flex-start;flex-direction:column}.faculty-topbar{padding:0 15px}.faculty-topbar h1{font-size:17px}.faculty-user-summary{display:none}.ai-fab{right:15px;bottom:15px}.ai-panel{right:15px;bottom:82px;width:min(340px,calc(100vw - 30px));height:min(470px,calc(100vh - 105px))}}
 </style>
 </head>
 <body>
-<div class="faculty-shell">
-<aside class="faculty-side"><div class="brand">NXTURE</div><div class="tag">Campus Event OS<br>Faculty coordinator workspace</div><nav class="nav"><button class="active" data-section="overview">Overview</button><button data-section="events">My Events</button><button data-section="registrations">Participants</button><button data-section="scan">Scan Attendance</button></nav></aside>
-<main class="faculty-main">
-<header class="top"><div><span class="eyebrow">FACULTY COORDINATOR</span><h1 id="faculty-name">Faculty workspace</h1><p id="faculty-context">Loading faculty information...</p></div><button class="signout" id="faculty-logout">Sign out</button></header>
-<section id="overview" class="faculty-section">
-<div class="stats"><article class="stat"><span>Assigned Events</span><strong id="stat-events">0</strong></article><article class="stat"><span>Registrations</span><strong id="stat-registrations">0</strong></article><article class="stat"><span>Attendance Marked</span><strong id="stat-attendance">0</strong></article><article class="stat"><span>Certificates Issued</span><strong id="stat-certificates">0</strong></article></div>
-<section class="panel"><div class="panel-head"><div><span class="eyebrow">RESPONSIBILITY</span><h2 style="margin-top:5px">Events assigned by the HOD</h2></div></div><div id="overview-events"></div></section>
-</section>
-<section id="events" class="faculty-section" hidden><section class="panel"><div class="panel-head"><div><span class="eyebrow">MY EVENTS</span><h2 style="margin-top:5px">Assigned events</h2></div></div><div class="event-grid" id="event-grid"></div></section></section>
-<section id="scan" class="faculty-section" hidden><section class="panel"><div class="panel-head"><div><span class="eyebrow">HALL ENTRY</span><h2 style="margin-top:5px">Scan student registration QR</h2><p style="color:#71817d;font-size:13px">Scan the unique QR shown by a registered student. The server verifies the registration and your assignment before marking attendance.</p></div></div><div class="scanner-layout"><div><div id="faculty-qr-reader"></div><div class="scanner-actions"><button class="action primary" id="start-scanner" type="button">Start camera</button><button class="action" id="stop-scanner" type="button" disabled>Stop camera</button></div></div><div class="scan-result" id="scan-result"><strong>Ready to scan</strong><p>Use a phone/laptop camera with permission enabled.</p></div></div></section></section>
-<section id="registrations" class="faculty-section" hidden><section class="panel"><div class="panel-head"><div><span class="eyebrow">EVENT PARTICIPANTS</span><h2 style="margin-top:5px">Registrations and attendance</h2><p style="color:#71817d;font-size:13px">Only students registered for events assigned to you are shown.</p></div></div><div id="registrations-table" class="table-wrap"></div></section></section>
-</main></div>
-<div class="ai-fab" id="ai-assistant-open" aria-label="Open NXTURE AI Assistant">AI</div>
+<div class="app-shell faculty-shell">
+  <aside class="sidebar faculty-side" id="faculty-sidebar">
+    <a class="brand" href="index.html">
+      <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
+      <span><strong>NXTURE</strong><small>Campus Event OS</small></span>
+    </a>
+    <div class="sidebar-label">FACULTY PORTAL</div>
+    <nav class="sidebar-nav nav" aria-label="Faculty navigation">
+      <button class="nav-item active" data-section="overview"><span class="nav-icon">⌂</span><span>Dashboard</span></button>
+      <button class="nav-item" data-section="events"><span class="nav-icon">▦</span><span>My Events</span></button>
+      <button class="nav-item" data-section="registrations"><span class="nav-icon">✓</span><span>Participants</span></button>
+      <button class="nav-item" data-section="scan"><span class="nav-icon">▣</span><span>Scan Attendance</span></button>
+    </nav>
+    <div class="sidebar-bottom">
+      <div class="ai-mini-card"><span class="ai-mini-icon">✦</span><strong>AI Faculty Assistant</strong><p>Get help with assigned events, participants and attendance.</p></div>
+      <button class="logout-button" id="faculty-sidebar-logout" type="button"><span>↪</span><span>Log out</span></button>
+    </div>
+  </aside>
+  <main class="main-content faculty-main">
+    <header class="topbar faculty-topbar">
+      <button class="mobile-menu faculty-mobile-menu" id="faculty-mobile-menu" type="button" aria-label="Open navigation"><span></span><span></span><span></span></button>
+      <div class="topbar-title">
+        <span>FACULTY PORTAL</span>
+        <h1 id="faculty-name">Faculty Dashboard</h1>
+      </div>
+      <div class="topbar-actions faculty-topbar-right">
+        <div class="user-menu">
+          <div class="avatar" id="faculty-avatar">F</div>
+          <div class="user-summary faculty-user-summary"><strong id="faculty-user-name">Faculty</strong><small id="faculty-context">Loading faculty information...</small></div>
+        </div>
+        <button class="signout" id="faculty-logout" type="button">Sign out</button>
+      </div>
+    </header>
+    <div class="dashboard-content faculty-dashboard-content">
+      <section class="faculty-section" id="overview">
+        <div class="faculty-welcome"><div><span class="section-label">YOUR WORKSPACE</span><h2>Welcome back, <span id="faculty-welcome-name">Faculty</span>.</h2><p>Track your assigned events, manage participants and record attendance.</p></div></div>
+        <section class="faculty-stats" aria-label="Faculty event statistics">
+          <article class="faculty-stat"><div class="faculty-stat-icon teal">▦</div><div><span>Assigned Events</span><strong id="stat-events">0</strong></div></article>
+          <article class="faculty-stat"><div class="faculty-stat-icon orange">✓</div><div><span>Registrations</span><strong id="stat-registrations">0</strong></div></article>
+          <article class="faculty-stat"><div class="faculty-stat-icon purple">◷</div><div><span>Attendance Marked</span><strong id="stat-attendance">0</strong></div></article>
+          <article class="faculty-stat"><div class="faculty-stat-icon green">◇</div><div><span>Certificates Issued</span><strong id="stat-certificates">0</strong></div></article>
+        </section>
+        <section class="faculty-panel"><div class="faculty-panel-heading"><div><span class="faculty-section-label">RESPONSIBILITY</span><h2>Events assigned by the HOD</h2><p>Events assigned to you and their current registration activity.</p></div></div><div id="overview-events"></div></section>
+      </section>
+      <section id="events" class="faculty-section" hidden><section class="faculty-panel"><div class="faculty-panel-heading"><div><span class="faculty-section-label">MY EVENTS</span><h2>Assigned events</h2><p>View the details of events assigned to your faculty account.</p></div></div><div class="faculty-event-grid" id="event-grid"></div></section></section>
+      <section id="scan" class="faculty-section" hidden><section class="faculty-panel"><div class="faculty-panel-heading"><div><span class="faculty-section-label">HALL ENTRY</span><h2>Scan student registration QR</h2><p>Scan the unique QR shown by a registered student. The server verifies the registration and your assignment before marking attendance.</p></div></div><div class="scanner-layout"><div><div id="faculty-qr-reader"></div><div class="scanner-actions"><button class="faculty-action primary" id="start-scanner" type="button">Start camera</button><button class="faculty-action" id="stop-scanner" type="button" disabled>Stop camera</button></div></div><div class="scan-result" id="scan-result"><strong>Ready to scan</strong><p>Use a phone/laptop camera with permission enabled.</p></div></div></section></section>
+      <section id="registrations" class="faculty-section" hidden><section class="faculty-panel"><div class="faculty-panel-heading"><div><span class="faculty-section-label">EVENT PARTICIPANTS</span><h2>Registrations and attendance</h2><p>Only students registered for events assigned to you are shown.</p></div></div><div id="registrations-table" class="faculty-table-wrap"></div></section></section>
+    </div>
+  </main>
+</div>
+<button class="ai-fab" id="ai-assistant-open" type="button" aria-label="Open NXTURE AI Assistant">AI</button>
 <section class="ai-panel" id="ai-assistant-panel" hidden aria-label="NXTURE AI Assistant">
   <div class="ai-panel-head"><div><strong>NXTURE AI Assistant</strong><small id="ai-assistant-subtitle">Answers from information available on NXTURE</small></div><button id="ai-assistant-close" type="button" aria-label="Close AI Assistant">×</button></div>
   <div class="ai-messages" id="ai-assistant-messages"><div class="ai-message ai-bot" id="ai-welcome-message">Hi! Ask me about NXTURE.</div></div>
@@ -120,6 +141,10 @@ body{min-height:100vh;background:var(--soft);color:var(--ink);font-family:"Inter
   <div class="ai-note">Answers are based on information currently available in NXTURE.</div>
 </section>
 <div class="toast" id="toast"></div>
+<script>
+document.getElementById('faculty-sidebar-logout').addEventListener('click',()=>document.getElementById('faculty-logout').click());
+document.getElementById('faculty-mobile-menu').addEventListener('click',()=>document.getElementById('faculty-sidebar').classList.toggle('open'));
+</script>
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script>
 const state={events:[],registrations:[]};
@@ -133,12 +158,12 @@ function showSection(id){document.querySelectorAll('.faculty-section').forEach(s
 document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>showSection(b.dataset.section)));
 document.getElementById('faculty-logout').onclick=()=>{localStorage.removeItem('nxture_token');localStorage.removeItem('nxture_user');location.href='login.html'};
 function render(){
- document.getElementById('faculty-name').textContent=`${user.firstName||''} ${user.lastName||''}`.trim()||'Faculty workspace';document.getElementById('faculty-context').textContent=`${user.designation||'Faculty'} • ${user.department||'Department unavailable'} • ${user.email||''}`;
+ document.getElementById('faculty-name').textContent=`${user.firstName||''} ${user.lastName||''}`.trim()||'Faculty workspace';document.getElementById('faculty-context').textContent=`${user.designation||'Faculty'} • ${user.department||'Department unavailable'} • ${user.email||''}`;document.getElementById('faculty-user-name').textContent=`${user.firstName||''} ${user.lastName||''}`.trim()||'Faculty';document.getElementById('faculty-welcome-name').textContent=user.firstName||'Faculty';document.getElementById('faculty-avatar').textContent=(user.firstName||'F').charAt(0).toUpperCase();
  document.getElementById('stat-events').textContent=state.events.length;document.getElementById('stat-registrations').textContent=state.registrations.length;document.getElementById('stat-attendance').textContent=state.registrations.filter(r=>r.attended).length;document.getElementById('stat-certificates').textContent=state.registrations.filter(r=>r.certificateIssued).length;
- const cards=state.events.map(e=>`<article class="event-card">${e.imageUrl?`<img src="${esc(e.imageUrl)}" alt="${esc(e.title)}">`:''}<div class="event-body"><span class="pill">${esc(e.category||'Event')}</span><h3>${esc(e.title)}</h3><p>${esc(e.description||'')}</p><div class="meta"><span>${esc(fmt(e.date))}</span><span>${esc(e.time||'')}</span><span>${esc(e.venue||'')}</span><span>${Number(e.registrationCount||0)} registrations</span></div></div></article>`).join('');
- const empty='<div class="empty">No events have been assigned to you yet. The HOD can assign a faculty member while creating an event.</div>';document.getElementById('event-grid').innerHTML=cards||empty;document.getElementById('overview-events').innerHTML=cards?`<div class="event-grid">${cards}</div>`:empty;
+ const cards=state.events.map(e=>`<article class="faculty-event-card">${e.imageUrl?`<img src="${esc(e.imageUrl)}" alt="${esc(e.title)}">`:''}<div class="faculty-event-body"><span class="faculty-pill">${esc(e.category||'Event')}</span><h3>${esc(e.title)}</h3><p>${esc(e.description||'')}</p><div class="faculty-event-meta"><span>${esc(fmt(e.date))}</span><span>${esc(e.time||'')}</span><span>${esc(e.venue||'')}</span><span>${Number(e.registrationCount||0)} registrations</span></div></div></article>`).join('');
+ const empty='<div class="faculty-empty">No events have been assigned to you yet. The HOD can assign a faculty member while creating an event.</div>';document.getElementById('event-grid').innerHTML=cards||empty;document.getElementById('overview-events').innerHTML=cards?`<div class="event-grid">${cards}</div>`:empty;
  if(!state.registrations.length){document.getElementById('registrations-table').innerHTML=empty;return}
- document.getElementById('registrations-table').innerHTML=`<table class="table"><thead><tr><th>STUDENT</th><th>STUDENT ID</th><th>EMAIL</th><th>EVENT</th><th>PAYMENT</th><th>ATTENDANCE</th><th>CERTIFICATE</th></tr></thead><tbody>${state.registrations.map(r=>`<tr><td><strong>${esc(r.studentName)}</strong><br><small>${esc(r.department||'')} • ${esc(r.year||'')} Year</small></td><td>${esc(r.studentCode||'—')}</td><td>${esc(r.studentEmail||'—')}</td><td>${esc(r.eventTitle||'—')}</td><td>${r.paymentStatus==='not_required'?'Free':`${esc(r.paymentReference||'Pending')}<br><span class="badge">${esc(r.paymentStatus||'submitted')}</span>`}</td><td><button class="action ${r.attended?'':'primary'} attendance-btn" data-event="${r.eventId}" data-student="${r.studentId}" data-attended="${r.attended?'false':'true'}">${r.attended?'Remove attendance':'Mark present'}</button></td><td>${r.certificateIssued?`<span class="badge">Issued</span> ${r.certificateUrl?`<a class="action" href="${esc(r.certificateUrl)}" target="_blank">Download</a>`:''}`:`<button class="action certificate-btn" data-event="${r.eventId}" data-student="${r.studentId}" ${r.attended?'':'disabled'}>Issue certificate</button>`}</td></tr>`).join('')}</tbody></table>`;
+ document.getElementById('registrations-table').innerHTML=`<table class="faculty-table"><thead><tr><th>STUDENT</th><th>STUDENT ID</th><th>EMAIL</th><th>EVENT</th><th>PAYMENT</th><th>ATTENDANCE</th><th>CERTIFICATE</th></tr></thead><tbody>${state.registrations.map(r=>`<tr><td><strong>${esc(r.studentName)}</strong><br><small>${esc(r.department||'')} • ${esc(r.year||'')} Year</small></td><td>${esc(r.studentCode||'—')}</td><td>${esc(r.studentEmail||'—')}</td><td>${esc(r.eventTitle||'—')}</td><td>${r.paymentStatus==='not_required'?'Free':`${esc(r.paymentReference||'Pending')}<br><span class="faculty-badge">${esc(r.paymentStatus||'submitted')}</span>`}</td><td><button class="faculty-action ${r.attended?'':'primary'} attendance-btn" data-event="${r.eventId}" data-student="${r.studentId}" data-attended="${r.attended?'false':'true'}">${r.attended?'Remove attendance':'Mark present'}</button></td><td>${r.certificateIssued?`<span class="badge">Issued</span> ${r.certificateUrl?`<a class="faculty-action" href="${esc(r.certificateUrl)}" target="_blank">Download</a>`:''}`:`<button class="faculty-action certificate-btn" data-event="${r.eventId}" data-student="${r.studentId}" ${r.attended?'':'disabled'}>Issue certificate</button>`}</td></tr>`).join('')}</tbody></table>`;
  document.querySelectorAll('.attendance-btn').forEach(b=>b.onclick=()=>updateAttendance(b));document.querySelectorAll('.certificate-btn').forEach(b=>b.onclick=()=>issueCertificate(b));
 }
 async function load(){try{const r=await fetch('/api/faculty/dashboard',{headers:{Authorization:`Bearer ${token}`}});const d=await r.json();if(!r.ok)throw new Error(d.message||'Unable to load faculty dashboard.');state.events=d.events||[];state.registrations=d.registrations||[];render()}catch(e){toast(e.message)}}
@@ -177,4 +202,6 @@ load();
 function initAiAssistant(){const open=document.getElementById('ai-assistant-open'),close=document.getElementById('ai-assistant-close'),panel=document.getElementById('ai-assistant-panel'),form=document.getElementById('ai-assistant-form'),input=document.getElementById('ai-assistant-input'),messages=document.getElementById('ai-assistant-messages');if(!open||!close||!panel||!form||!input||!messages)return;const user=JSON.parse(localStorage.getItem('nxture_user')||'null');const role=user?.role||'student';const labels={student:['Student','Ask about events, registration, payments, phases or results.'],faculty:['Faculty','Ask about assigned events, participants, attendance, certificates or payments.'],admin:['Admin','Ask about events, registrations, attendance, certificates or payment counts.']};const info=labels[role]||labels.student;document.getElementById('ai-assistant-subtitle').textContent=info[1];document.getElementById('ai-welcome-message').textContent=`Hi! I’m the NXTURE AI Assistant for ${info[0]}. ${info[1]}`;const addMessage=(text,type)=>{const d=document.createElement('div');d.className=`ai-message ${type==='user'?'ai-user':'ai-bot'}`;d.textContent=text;messages.appendChild(d);messages.scrollTop=messages.scrollHeight;return d};open.addEventListener('click',()=>{panel.hidden=false;input.focus()});close.addEventListener('click',()=>panel.hidden=true);form.addEventListener('submit',async e=>{e.preventDefault();const query=input.value.trim();if(!query)return;addMessage(query,'user');input.value='';input.disabled=true;form.querySelector('button').disabled=true;const thinking=addMessage('Checking the information published on NXTURE...','bot');try{const r=await fetch('/api/ai-assistant',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${localStorage.getItem('nxture_token')}`},body:JSON.stringify({query})});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.message||'Unable to answer right now.');thinking.textContent=d.answer||'I could not find that information in the website data.'}catch(err){thinking.textContent=err.message||'Unable to answer right now.'}finally{input.disabled=false;form.querySelector('button').disabled=false;input.focus()}})}
 document.addEventListener('DOMContentLoaded',initAiAssistant);
 </script>
-</body></html>
+
+</body>
+</html>
