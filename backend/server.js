@@ -13,14 +13,17 @@ require("dotenv").config();
 
 const app = express();
 const PORT = process.env.PORT || 5000;
-const JWT_SECRET = process.env.JWT_SECRET || "change-this-secret-before-deployment";
+const JWT_SECRET = process.env.JWT_SECRET || (process.env.NODE_ENV === "production" ? null : "change-this-secret-before-deployment");
+if (!JWT_SECRET) throw new Error("JWT_SECRET must be configured in production.");
 const frontendRoot = path.resolve(__dirname, "..");
-const uploadRoot = path.join(frontendRoot, "uploads");
+const uploadRoot = process.env.UPLOAD_DIR || path.join(frontendRoot, "uploads");
 const eventUploadDir = path.join(uploadRoot, "events");
 const paymentUploadDir = path.join(uploadRoot, "payments");
 const certificateDir = path.join(uploadRoot, "certificates");
 [eventUploadDir, paymentUploadDir, certificateDir].forEach(dir => fs.mkdirSync(dir, { recursive: true }));
-const db = new sqlite3.Database(path.join(__dirname, "nxture.db"));
+const databasePath = process.env.DB_PATH || path.join(__dirname, "nxture.db");
+fs.mkdirSync(path.dirname(databasePath), { recursive: true });
+const db = new sqlite3.Database(databasePath);
 const COLLEGE_NAME = "ATME College of Engineering";
 const OTP_MINUTES = 5;
 
@@ -39,11 +42,11 @@ function facultyEmailValid(email) { return /^[^\s@]+@atme\.edu\.in$/i.test(email
 function collegeEmailValid(email, role) { return role === "student" ? studentEmailValid(email) : role === "faculty" ? facultyEmailValid(email) : false; }
 function generateOtp() { return String(Math.floor(100000 + Math.random() * 900000)); }
 function otpHash(otp) { return bcrypt.hashSync(otp, 10); }
-function otpHtml(otp, role) { const who = role === "faculty" ? "Faculty" : "Student"; return `<div style="font-family:Arial,sans-serif;background:#f4f7f6;padding:32px"><div style="max-width:560px;margin:auto;background:white;border-radius:18px;padding:32px;border:1px solid #e5ebe8"><h2 style="color:#153d35">NXTURE Campus Event OS</h2><p>College ${who} email verification</p><div style="margin:24px 0;padding:18px;text-align:center;background:#eef7f4;border-radius:12px;font-size:32px;font-weight:800;letter-spacing:8px;color:#16796b">${otp}</div><p>This OTP expires in ${OTP_MINUTES} minutes. Do not share it.</p></div></div>`; }
+function otpHtml(otp, role) { const who = role === "faculty" ? "Faculty" : "Student"; return `<div style="font-family:Arial,sans-serif;background:#f4f7f6;padding:32px"><div style="max-width:560px;margin:auto;background:white;border-radius:18px;padding:32px;border:1px solid #e5ebe8"><h2 style="color:#153d35">NXTURE Campus Event OS</h2><p>${who} email verification</p><div style="margin:24px 0;padding:18px;text-align:center;background:#eef7f4;border-radius:12px;font-size:32px;font-weight:800;letter-spacing:8px;color:#16796b">${otp}</div><p>This OTP expires in ${OTP_MINUTES} minutes. Do not share it.</p></div></div>`; }
 async function sendOtpEmail(email, role, otp) {
   if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) throw new Error("Email service is not configured. Add EMAIL_USER and EMAIL_PASS to backend/.env.");
   const transporter = nodemailer.createTransport({ service: process.env.EMAIL_SERVICE || "gmail", auth: { user: process.env.EMAIL_USER, pass: process.env.EMAIL_PASS } });
-  await transporter.sendMail({ from: `NXTURE Campus Event OS <${process.env.EMAIL_USER}>`, to: email, subject: "NXTURE College Email Verification OTP", html: otpHtml(otp, role) });
+  await transporter.sendMail({ from: `NXTURE Campus Event OS <${process.env.EMAIL_USER}>`, to: email, subject: "NXTURE Email Verification OTP", html: otpHtml(otp, role) });
 }
 
 
@@ -132,7 +135,8 @@ const upload = multer({
 });
 
 async function initDatabase() {
-  await run("PRAGMA foreign_keys = ON");
+  // Temporarily disable FK enforcement while rebuilding users for college-scoped student IDs.
+  await run("PRAGMA foreign_keys = OFF");
   const existing = await get("SELECT name,sql FROM sqlite_master WHERE type='table' AND name='users'");
   if (!existing) {
     await run(`CREATE TABLE users(id INTEGER PRIMARY KEY AUTOINCREMENT,first_name TEXT NOT NULL,last_name TEXT NOT NULL,email TEXT NOT NULL UNIQUE,student_id TEXT UNIQUE,college TEXT NOT NULL,department TEXT,year INTEGER,designation TEXT,password_hash TEXT NOT NULL,role TEXT NOT NULL CHECK(role IN ('student','faculty','admin')),email_verified INTEGER NOT NULL DEFAULT 0,otp_hash TEXT,otp_expires_at TEXT,otp_attempts INTEGER NOT NULL DEFAULT 0,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)`);
@@ -145,6 +149,15 @@ async function initDatabase() {
       await run("DROP TABLE users"); await run("ALTER TABLE users_new RENAME TO users");
     }
   }
+  // Student IDs are issued independently by each institution, so uniqueness is scoped to college.
+  const currentUsersSchema = await get("SELECT sql FROM sqlite_master WHERE type='table' AND name='users'");
+  if (currentUsersSchema?.sql && /student_id\s+TEXT\s+UNIQUE/i.test(currentUsersSchema.sql)) {
+    await run("CREATE TABLE users_rebuilt(id INTEGER PRIMARY KEY AUTOINCREMENT,first_name TEXT NOT NULL,last_name TEXT NOT NULL,email TEXT NOT NULL UNIQUE,student_id TEXT,college TEXT NOT NULL,department TEXT,year INTEGER,designation TEXT,password_hash TEXT NOT NULL,role TEXT NOT NULL CHECK(role IN ('student','faculty','admin')),email_verified INTEGER NOT NULL DEFAULT 0,otp_hash TEXT,otp_expires_at TEXT,otp_attempts INTEGER NOT NULL DEFAULT 0,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,UNIQUE(student_id,college))");
+    await run("INSERT INTO users_rebuilt(id,first_name,last_name,email,student_id,college,department,year,designation,password_hash,role,email_verified,otp_hash,otp_expires_at,otp_attempts,created_at) SELECT id,first_name,last_name,email,student_id,college,department,year,designation,password_hash,role,email_verified,otp_hash,otp_expires_at,otp_attempts,created_at FROM users");
+    await run("DROP TABLE users");
+    await run("ALTER TABLE users_rebuilt RENAME TO users");
+  }
+  await run("PRAGMA foreign_keys = ON");
   const eventTable = await get("SELECT name FROM sqlite_master WHERE type='table' AND name='events'");
   if (!eventTable) await run(`CREATE TABLE events(id INTEGER PRIMARY KEY AUTOINCREMENT,college TEXT NOT NULL,title TEXT NOT NULL,category TEXT NOT NULL,description TEXT NOT NULL,date TEXT NOT NULL,time TEXT NOT NULL,venue TEXT NOT NULL,capacity INTEGER,registration_start TEXT,registration_end TEXT,image_url TEXT,is_paid INTEGER NOT NULL DEFAULT 0,registration_fee REAL NOT NULL DEFAULT 0,payment_qr_url TEXT,responsible_faculty_id INTEGER,status TEXT NOT NULL DEFAULT 'published',created_by INTEGER NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,FOREIGN KEY(created_by) REFERENCES users(id),FOREIGN KEY(responsible_faculty_id) REFERENCES users(id))`);
   else {
@@ -173,16 +186,41 @@ async function initDatabase() {
   await run(`CREATE TABLE IF NOT EXISTS event_phases(id INTEGER PRIMARY KEY AUTOINCREMENT,event_id INTEGER NOT NULL,phase_number INTEGER NOT NULL,phase_name TEXT NOT NULL,description TEXT,start_date TEXT,end_date TEXT,status TEXT NOT NULL DEFAULT 'upcoming',result_published INTEGER NOT NULL DEFAULT 0,result_title TEXT,result_details TEXT,result_url TEXT,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,UNIQUE(event_id,phase_number),FOREIGN KEY(event_id) REFERENCES events(id) ON DELETE CASCADE)`);
   await run("UPDATE users SET college=? WHERE college IS NULL OR TRIM(college)=''", [COLLEGE_NAME]);
   await run("INSERT OR IGNORE INTO colleges(name,verified) SELECT DISTINCT college,1 FROM users WHERE college IS NOT NULL AND TRIM(college)<>?", [COLLEGE_NAME]);
-  await run("UPDATE events SET participation_type=COALESCE(NULLIF(participation_type,''),'college') WHERE participation_type IS NULL OR TRIM(participation_type)=''");
+  await run("UPDATE events SET participation_type=COALESCE(NULLIF(participation_type,''),'college') WHERE participation_type IS NULL OR TRIM(participation_type)=''");  await run("CREATE TABLE IF NOT EXISTS event_gallery(id INTEGER PRIMARY KEY AUTOINCREMENT,event_id INTEGER NOT NULL,uploaded_by INTEGER NOT NULL,image_url TEXT NOT NULL,caption TEXT NOT NULL DEFAULT '',is_published INTEGER NOT NULL DEFAULT 1,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,FOREIGN KEY(event_id) REFERENCES events(id) ON DELETE CASCADE,FOREIGN KEY(uploaded_by) REFERENCES users(id))");
+
+  // One-time production admin bootstrap. Runs only when the database has no admin.
+  const adminCount = await get("SELECT COUNT(*) AS count FROM users WHERE role='admin'");
+  if (Number(adminCount?.count || 0) === 0) {
+    const bootstrapEmail = String(process.env.BOOTSTRAP_ADMIN_EMAIL || "").trim().toLowerCase();
+    const bootstrapPassword = String(process.env.BOOTSTRAP_ADMIN_PASSWORD || "");
+    const bootstrapFirstName = String(process.env.BOOTSTRAP_ADMIN_FIRST_NAME || "").trim();
+    const bootstrapLastName = String(process.env.BOOTSTRAP_ADMIN_LAST_NAME || "").trim();
+    const bootstrapCollege = String(process.env.BOOTSTRAP_ADMIN_COLLEGE || COLLEGE_NAME).trim() || COLLEGE_NAME;
+    if (bootstrapEmail && bootstrapPassword && bootstrapFirstName && bootstrapLastName) {
+      if (!studentEmailValid(bootstrapEmail) || bootstrapPassword.length < 12) {
+        throw new Error("Admin bootstrap requires a valid email and a password of at least 12 characters.");
+      }
+      const emailInUse = await get("SELECT id,role FROM users WHERE email=?", [bootstrapEmail]);
+      if (emailInUse) throw new Error("Bootstrap admin email is already used by a non-admin account. Choose a different email.");
+      const passwordHash = await bcrypt.hash(bootstrapPassword, 12);
+      await run("INSERT INTO users(first_name,last_name,email,student_id,college,password_hash,role,email_verified) VALUES(?,?,?,NULL,?,?, 'admin',1)",
+        [bootstrapFirstName, bootstrapLastName, bootstrapEmail, bootstrapCollege, passwordHash]);
+      await run("INSERT OR IGNORE INTO colleges(name,verified) VALUES(?,1)", [bootstrapCollege]);
+      console.log("Initial NXTURE admin account created from deployment environment.");
+    } else {
+      console.warn("No admin account exists. Set BOOTSTRAP_ADMIN_EMAIL, BOOTSTRAP_ADMIN_PASSWORD, BOOTSTRAP_ADMIN_FIRST_NAME and BOOTSTRAP_ADMIN_LAST_NAME to create the initial admin.");
+    }
+  }
+
 }
 
 // ---------------- AUTH ----------------
-app.post("/api/auth/send-otp", async (req,res)=>{try{const email=String(req.body.email||"").trim().toLowerCase(),role=req.body.role;if(!email||role!=="student")return res.status(400).json({message:"Student email is required."});if(!collegeEmailValid(email,"student"))return res.status(400).json({message:"Enter a valid student email address."});const existing=await get("SELECT id,email_verified FROM users WHERE email=?",[email]);if(existing&&existing.email_verified===1)return res.status(409).json({message:"This email is already registered. Please sign in."});const otp=generateOtp(),expiresAt=new Date(Date.now()+OTP_MINUTES*60000).toISOString();await sendOtpEmail(email,role,otp);await saveOtp(email,role,otp,expiresAt);res.json({message:"OTP sent successfully. Check your college email.",expiresIn:OTP_MINUTES*60});}catch(e){console.error(e);res.status(500).json({message:e.message||"Unable to send OTP."});}});
-app.post("/api/auth/verify-otp",async(req,res)=>{try{const email=String(req.body.email||"").trim().toLowerCase(),otp=String(req.body.otp||""),role=req.body.role;if(!email||!/^[0-9]{6}$/.test(otp)||role!=="student"||!collegeEmailValid(email,"student"))return res.status(400).json({message:"Invalid student email or OTP."});const result=await verifyOtp(email,otp);if(!result.ok)return res.status(400).json({message:result.message});await run("UPDATE users SET role=? WHERE email=?",[role,email]);res.json({message:"College email verified successfully.",verified:true});}catch(e){console.error(e);res.status(500).json({message:"Unable to verify OTP."});}});
-app.post("/api/auth/register",async(req,res)=>{try{const {firstName,lastName,email,role,studentId,department,year,designation,password,college}=req.body;const normalizedEmail=String(email||"").trim().toLowerCase();if(!firstName||!lastName||!normalizedEmail||!role||!department||!password)return res.status(400).json({message:"All required fields must be provided."});if(role!=="student")return res.status(403).json({message:"Faculty accounts must be created by the college administrator."});if(!collegeEmailValid(normalizedEmail,"student"))return res.status(400).json({message:"Use your official student email address."});if(password.length<8)return res.status(400).json({message:"Password must contain at least 8 characters."});if(!studentId||!year)return res.status(400).json({message:"Student ID and year are required for student accounts."});const user=await get("SELECT id,email_verified,role FROM users WHERE email=?",[normalizedEmail]);if(!user||user.email_verified!==1||user.role!==role)return res.status(403).json({message:"Verify your college email with OTP before creating the account."});if(role==="student"){const dup=await get("SELECT id FROM users WHERE student_id=? AND college=? AND id!=?",[String(studentId).trim(),String(college||"").trim(),user.id]);if(dup)return res.status(409).json({message:"This student ID is already registered for that college."});}const hash=await bcrypt.hash(password,12);await run(`UPDATE users SET first_name=?,last_name=?,student_id=?,college=?,department=?,year=?,designation=?,password_hash=? WHERE id=?`,[String(firstName).trim(),String(lastName).trim(),String(studentId).trim(),String(college||"").trim()||COLLEGE_NAME,String(department).trim(),Number(year),null,hash,user.id]);const saved=await get("SELECT id,first_name AS firstName,last_name AS lastName,email,student_id AS studentId,college,department,year,designation,role FROM users WHERE id=?",[user.id]);res.status(201).json({message:"Account created successfully.",token:createToken(saved),user:saved,redirect:"student-dashboard.html"});}catch(e){console.error(e);res.status(500).json({message:"Unable to create account."});}});
-app.post("/api/auth/login/request-otp",async(req,res)=>{try{const email=String(req.body.email||"").trim().toLowerCase(),password=req.body.password,role=req.body.role;if(!email||!password||!["student","faculty"].includes(role))return res.status(400).json({message:"College email, password and account type are required."});if(!collegeEmailValid(email,role))return res.status(400).json({message:"Use your official college email for this account type."});const user=await get("SELECT id,password_hash,email_verified FROM users WHERE email=? AND role=?",[email,role]);if(!user||user.email_verified!==1)return res.status(401).json({message:"Account not found or college email is not verified."});if(!(await bcrypt.compare(password,user.password_hash)))return res.status(401).json({message:"Invalid email or password."});const otp=generateOtp(),expiresAt=new Date(Date.now()+OTP_MINUTES*60000).toISOString();await sendOtpEmail(email,role,otp);await run("UPDATE users SET otp_hash=?,otp_expires_at=?,otp_attempts=0 WHERE id=?",[otpHash(otp),expiresAt,user.id]);res.json({message:"Login OTP sent to your college email.",expiresIn:OTP_MINUTES*60});}catch(e){console.error(e);res.status(500).json({message:e.message||"Unable to send login OTP."});}});
-app.post("/api/auth/login/verify-otp",async(req,res)=>{try{const email=String(req.body.email||"").trim().toLowerCase(),password=req.body.password,otp=String(req.body.otp||""),role=req.body.role;if(!email||!password||!/^[0-9]{6}$/.test(otp)||!["student","faculty"].includes(role))return res.status(400).json({message:"Email, password, OTP and account type are required."});const user=await get("SELECT id,first_name AS firstName,last_name AS lastName,email,student_id AS studentId,college,department,year,designation,password_hash,role,email_verified FROM users WHERE email=? AND role=?",[email,role]);if(!user||user.email_verified!==1)return res.status(401).json({message:"Account not found or college email is not verified."});if(!(await bcrypt.compare(password,user.password_hash)))return res.status(401).json({message:"Invalid email or password."});const result=await verifyOtp(email,otp);if(!result.ok)return res.status(400).json({message:result.message});delete user.password_hash;delete user.email_verified;res.json({message:"Login successful.",token:createToken(user),user,redirect:"student-dashboard.html"});}catch(e){console.error(e);res.status(500).json({message:"Unable to complete login."});}});
-app.post("/api/auth/login",async(req,res)=>{try{const {email,password,role}=req.body;if(!["admin","faculty"].includes(role))return res.status(400).json({message:"Student accounts must use college email OTP login."});const normalizedEmail=String(email||"").trim().toLowerCase();if(role==="faculty"&&!facultyEmailValid(normalizedEmail))return res.status(400).json({message:"Use the official faculty email ending with @atme.edu.in."});const user=await get("SELECT id,first_name AS firstName,last_name AS lastName,email,student_id AS studentId,college,department,year,designation,password_hash,role,email_verified FROM users WHERE email=? AND role=?",[normalizedEmail,role]);if(!user||!(await bcrypt.compare(password||"",user.password_hash)))return res.status(401).json({message:"Invalid email or password."});if(role==="faculty"&&user.email_verified!==1)return res.status(403).json({message:"This faculty account has not been activated by the college admin."});delete user.password_hash;delete user.email_verified;res.json({message:"Login successful.",token:createToken(user),user,redirect:role==="faculty"?"faculty-dashboard.html":"admin-dashboard.html"});}catch(e){console.error(e);res.status(500).json({message:"Unable to log in."});}});
+app.post("/api/auth/send-otp", async (req,res)=>{try{const email=String(req.body.email||"").trim().toLowerCase(),role=req.body.role;if(!email||role!=="student")return res.status(400).json({message:"Student email is required."});if(!collegeEmailValid(email,"student"))return res.status(400).json({message:"Enter a valid student email address."});const existing=await get("SELECT id,email_verified FROM users WHERE email=?",[email]);if(existing&&existing.email_verified===1)return res.status(409).json({message:"This email is already registered. Please sign in."});const otp=generateOtp(),expiresAt=new Date(Date.now()+OTP_MINUTES*60000).toISOString();await sendOtpEmail(email,role,otp);await saveOtp(email,role,otp,expiresAt);res.json({message:"OTP sent successfully. Check your email address.",expiresIn:OTP_MINUTES*60});}catch(e){console.error(e);res.status(500).json({message:e.message||"Unable to send OTP."});}});
+app.post("/api/auth/verify-otp",async(req,res)=>{try{const email=String(req.body.email||"").trim().toLowerCase(),otp=String(req.body.otp||""),role=req.body.role;if(!email||!/^[0-9]{6}$/.test(otp)||role!=="student"||!collegeEmailValid(email,"student"))return res.status(400).json({message:"Invalid student email or OTP."});const result=await verifyOtp(email,otp);if(!result.ok)return res.status(400).json({message:result.message});await run("UPDATE users SET role=? WHERE email=?",[role,email]);res.json({message:"Email address verified successfully.",verified:true});}catch(e){console.error(e);res.status(500).json({message:"Unable to verify OTP."});}});
+app.post("/api/auth/register",async(req,res)=>{try{const {firstName,lastName,email,role,studentId,department,year,designation,password,college}=req.body;const normalizedEmail=String(email||"").trim().toLowerCase();if(!firstName||!lastName||!normalizedEmail||!role||!department||!password)return res.status(400).json({message:"All required fields must be provided."});if(role!=="student")return res.status(403).json({message:"Faculty accounts must be created by the college administrator."});if(!collegeEmailValid(normalizedEmail,"student"))return res.status(400).json({message:"Use your official student email address."});if(password.length<8)return res.status(400).json({message:"Password must contain at least 8 characters."});if(!studentId||!year)return res.status(400).json({message:"Student ID and year are required for student accounts."});const user=await get("SELECT id,email_verified,role FROM users WHERE email=?",[normalizedEmail]);if(!user||user.email_verified!==1||user.role!==role)return res.status(403).json({message:"Verify your email address with OTP before creating the account."});if(role==="student"){const dup=await get("SELECT id FROM users WHERE student_id=? AND college=? AND id!=?",[String(studentId).trim(),String(college||"").trim(),user.id]);if(dup)return res.status(409).json({message:"This student ID is already registered for that college."});}const hash=await bcrypt.hash(password,12);await run(`UPDATE users SET first_name=?,last_name=?,student_id=?,college=?,department=?,year=?,designation=?,password_hash=? WHERE id=?`,[String(firstName).trim(),String(lastName).trim(),String(studentId).trim(),String(college||"").trim()||COLLEGE_NAME,String(department).trim(),Number(year),null,hash,user.id]);const saved=await get("SELECT id,first_name AS firstName,last_name AS lastName,email,student_id AS studentId,college,department,year,designation,role FROM users WHERE id=?",[user.id]);res.status(201).json({message:"Account created successfully.",token:createToken(saved),user:saved,redirect:"student-dashboard.html"});}catch(e){console.error(e);res.status(500).json({message:"Unable to create account."});}});
+app.post("/api/auth/login/request-otp",async(req,res)=>{try{const email=String(req.body.email||"").trim().toLowerCase(),password=req.body.password,role=req.body.role;if(!email||!password||!["student","faculty"].includes(role))return res.status(400).json({message:"Email address, password and account type are required."});if(!collegeEmailValid(email,role))return res.status(400).json({message:"Use the registered email address for this account type."});const user=await get("SELECT id,password_hash,email_verified FROM users WHERE email=? AND role=?",[email,role]);if(!user||user.email_verified!==1)return res.status(401).json({message:"Account not found or email address is not verified."});if(!(await bcrypt.compare(password,user.password_hash)))return res.status(401).json({message:"Invalid email or password."});const otp=generateOtp(),expiresAt=new Date(Date.now()+OTP_MINUTES*60000).toISOString();await sendOtpEmail(email,role,otp);await run("UPDATE users SET otp_hash=?,otp_expires_at=?,otp_attempts=0 WHERE id=?",[otpHash(otp),expiresAt,user.id]);res.json({message:"Login OTP sent to your email address.",expiresIn:OTP_MINUTES*60});}catch(e){console.error(e);res.status(500).json({message:e.message||"Unable to send login OTP."});}});
+app.post("/api/auth/login/verify-otp",async(req,res)=>{try{const email=String(req.body.email||"").trim().toLowerCase(),password=req.body.password,otp=String(req.body.otp||""),role=req.body.role;if(!email||!password||!/^[0-9]{6}$/.test(otp)||!["student","faculty"].includes(role))return res.status(400).json({message:"Email, password, OTP and account type are required."});const user=await get("SELECT id,first_name AS firstName,last_name AS lastName,email,student_id AS studentId,college,department,year,designation,password_hash,role,email_verified FROM users WHERE email=? AND role=?",[email,role]);if(!user||user.email_verified!==1)return res.status(401).json({message:"Account not found or email address is not verified."});if(!(await bcrypt.compare(password,user.password_hash)))return res.status(401).json({message:"Invalid email or password."});const result=await verifyOtp(email,otp);if(!result.ok)return res.status(400).json({message:result.message});delete user.password_hash;delete user.email_verified;res.json({message:"Login successful.",token:createToken(user),user,redirect:"student-dashboard.html"});}catch(e){console.error(e);res.status(500).json({message:"Unable to complete login."});}});
+app.post("/api/auth/login",async(req,res)=>{try{const {email,password,role}=req.body;if(!["admin","faculty"].includes(role))return res.status(400).json({message:"Student accounts must use email OTP login."});const normalizedEmail=String(email||"").trim().toLowerCase();if(role==="faculty"&&!facultyEmailValid(normalizedEmail))return res.status(400).json({message:"Use the official faculty email ending with @atme.edu.in."});const user=await get("SELECT id,first_name AS firstName,last_name AS lastName,email,student_id AS studentId,college,department,year,designation,password_hash,role,email_verified FROM users WHERE email=? AND role=?",[normalizedEmail,role]);if(!user||!(await bcrypt.compare(password||"",user.password_hash)))return res.status(401).json({message:"Invalid email or password."});if(role==="faculty"&&user.email_verified!==1)return res.status(403).json({message:"This faculty account has not been activated by the college admin."});delete user.password_hash;delete user.email_verified;res.json({message:"Login successful.",token:createToken(user),user,redirect:role==="faculty"?"faculty-dashboard.html":"admin-dashboard.html"});}catch(e){console.error(e);res.status(500).json({message:"Unable to log in."});}});
 
 // ---------------- ADMIN ----------------
 app.get("/api/admin/faculty",auth("admin"),async(req,res)=>{try{const faculty=await all(`SELECT id,first_name AS firstName,last_name AS lastName,email,department,designation,created_at AS createdAt,email_verified AS emailVerified FROM users WHERE college=? AND role='faculty' ORDER BY first_name,last_name`,[req.user.college]);res.json({faculty});}catch(e){console.error(e);res.status(500).json({message:"Unable to load faculty accounts."});}});
@@ -314,170 +352,231 @@ function aiTokens(value) {
   const stop = new Set(['what','when','where','which','who','whom','whose','how','can','could','would','should','will','does','did','do','is','are','was','were','the','a','an','and','or','for','to','of','in','on','at','about','tell',' me','please','show','give','details','detail','this','that','it','there','their','my','our','your','with','from','has','have','had','be','i','we','you']);
   return String(value || '').toLowerCase().replace(/[^a-z0-9@.\s-]/g, ' ').split(/\s+/).filter(t => t && t.length > 2 && !stop.has(t));
 }
-function aiClean(value) { return String(value || '').trim(); }
-function aiDate(value) {
-  if (!value) return 'not provided';
-  const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? String(value) : d.toLocaleDateString('en-IN', {day:'2-digit',month:'short',year:'numeric'});
+
+function aiFindEvent(query,events,contextEventId){
+  const q=String(query||"").toLowerCase();
+  const ranked=events.map(e=>{const title=String(e.title||"").toLowerCase();if(title&&q.includes(title))return {event:e,score:100};const tokens=[...new Set(aiTokens(q))],titleTokens=[...new Set(aiTokens(title))];return {event:e,score:tokens.filter(t=>titleTokens.some(x=>x===t||x.startsWith(t)||t.startsWith(x))).length};}).sort((a,b)=>b.score-a.score);
+  if(ranked[0]&&ranked[0].score>0)return ranked[0].event;
+  return contextEventId?events.find(e=>Number(e.id)===Number(contextEventId))||null:null;
 }
-function aiFindEvent(query, events, contextEventId) {
-  const tokens = [...new Set(aiTokens(query))];
-  const normalized = String(query || '').toLowerCase();
-  const ranked = events.map(event => {
-    const title = String(event.title || '').toLowerCase();
-    const titleTokens = [...new Set(aiTokens(title))];
-    if (title && normalized.includes(title)) return {event, score:100 + titleTokens.length};
-    let titleHits = 0, otherHits = 0;
-    for (const token of tokens) {
-      if (titleTokens.some(t => t === token || t.startsWith(token) || token.startsWith(t))) titleHits++;
-      else if ([event.category,event.description,event.venue].some(v => String(v || '').toLowerCase().includes(token))) otherHits++;
-    }
-    return {event, score:titleHits * 5 + otherHits};
-  }).sort((a,b) => b.score-a.score);
-  if (!ranked.length) return null;
-  const best = ranked[0];
-  // Prefer an explicit event-name match; use the previous event only for follow-up questions.
-  if (best.score >= 5) return best.event;
-  return contextEventId ? (events.find(e => Number(e.id) === Number(contextEventId)) || null) : null;
+const aiReportFiles=new Map();
+function aiSafeHistory(history){return Array.isArray(history)?history.slice(-24).filter(m=>m&&["user","assistant"].includes(m.role)&&typeof m.content==="string").map(m=>({role:m.role,content:m.content.slice(0,1600)})):[];}
+function aiDate(value){if(!value)return "Not provided";const d=new Date(value);return Number.isNaN(d.getTime())?String(value):d.toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"});}
+async function callNxtureAI(query,history,role,events,selectedEvent,eventDetails,studentRegistrations){
+  if(!process.env.AI_API_KEY){const e=new Error("Conversational AI is not configured. Add AI_API_KEY and AI_MODEL to backend/.env and your hosting environment, then restart the server.");e.status=503;throw e;}
+  const context=selectedEvent?{selectedEvent:Object.assign({},selectedEvent,{phases:eventDetails.phases,metrics:eventDetails.metrics}),otherEvents:events.filter(x=>Number(x.id)!==Number(selectedEvent.id)).map(x=>({id:x.id,title:x.title,date:x.date,venue:x.venue,status:x.status})),studentRegistrations:studentRegistrations||[]}:{availableEvents:events.map(x=>({id:x.id,title:x.title,date:x.date,venue:x.venue,status:x.status,category:x.category,description:x.description})),studentRegistrations:studentRegistrations||[]};
+  const system="You are NXTURE's conversational campus event assistant. Answer naturally, not as a keyword matcher. Use conversation history to resolve short follow-ups such as 'date', 'where?' and 'what about prizes?'. Use ONLY the supplied authorized NXTURE database context. Never invent missing data. If a value is absent, say it has not been recorded. If the user asks to create, prepare, export or generate a report/document, return action='report'. Use format='pdf' for PDF and format='docx' for Word/document (default PDF). For reports, write a substantial structured reportMarkdown grounded in the data. Otherwise return action='answer'. Return ONLY valid JSON with keys action, answer, format, reportTitle, reportMarkdown, eventId.";
+  const messages=[{role:"system",content:system}].concat(history,[{role:"user",content:"Current request: "+query+"\nAuthenticated role: "+role+"\nAuthorized NXTURE data (JSON):\n"+JSON.stringify(context)}]);
+  const base=(process.env.AI_BASE_URL||"https://api.openai.com/v1").replace(/\/+$/,"");
+  const response=await fetch(base+"/chat/completions",{method:"POST",headers:{"Authorization":"Bearer "+process.env.AI_API_KEY,"Content-Type":"application/json"},body:JSON.stringify({model:process.env.AI_MODEL||"gemini-3.8-flash",temperature:0.25,response_format:{type:"json_object"},messages})});
+  const body=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(body.error&&body.error.message||"The AI provider could not complete the request.");
+  const content=body.choices&&body.choices[0]&&body.choices[0].message&&body.choices[0].message.content;
+  if(!content)throw new Error("The AI provider returned an empty response.");
+  try{return JSON.parse(content);}catch{throw new Error("The AI provider returned an invalid response. Please try again.");}
 }
-function aiFieldQuestion(query) {
-  const q=String(query||'').toLowerCase();
-  if (/prize|reward|winner|cash|award/.test(q)) return 'prizes';
-  if (/objective|purpose|aim|goal/.test(q)) return 'objectives';
-  if (/certificate/.test(q)) return 'certificateDetails';
-  if (/eligib|who can|eligible/.test(q)) return 'eligibility';
-  if (/rule|guideline|regulation/.test(q)) return 'rules';
-  if (/team size|team members|participation details|how many members/.test(q)) return 'participationDetails';
-  if (/fee|price|cost|how much|registration amount/.test(q)) return 'registrationFee';
-  if (/venue|where|location/.test(q)) return 'venue';
-  if (/date|when|scheduled|day is/.test(q)) return 'date';
-  if (/time|timing|starts|start time/.test(q)) return 'time';
-  if (/faculty|coordinator|organizer|organized by/.test(q)) return 'organizer';
-  if (/phase|round|stage|result|shortlist|selected/.test(q)) return 'phases';
-  if (/description|overview|about|what is|tell me more/.test(q)) return 'description';
-  return null;
+async function getEventReportData(eventId){
+  const event=await get(eventSelect()+" WHERE e.id=?",[eventId]);if(!event)return null;
+  const phasesPromise=getEventPhases(eventId);
+  const participantsPromise=all("SELECT r.id,r.status AS registrationStatus,r.payment_status AS paymentStatus,r.payment_reference AS paymentReference,r.registered_at AS registeredAt,u.first_name||' '||u.last_name AS studentName,u.student_id AS studentId,u.department,u.year,CASE WHEN a.id IS NULL THEN 'Not marked' ELSE 'Present' END AS attendanceStatus,CASE WHEN c.id IS NULL THEN 'Not issued' ELSE 'Issued' END AS certificateStatus,c.verification_code AS certificateCode FROM registrations r JOIN users u ON u.id=r.student_id LEFT JOIN attendance a ON a.event_id=r.event_id AND a.student_id=r.student_id LEFT JOIN certificates c ON c.event_id=r.event_id AND c.student_id=r.student_id WHERE r.event_id=? ORDER BY r.registered_at ASC",[eventId]);
+  const metricsPromise=get("SELECT (SELECT COUNT(*) FROM registrations WHERE event_id=?) AS registrations,(SELECT COUNT(*) FROM attendance WHERE event_id=?) AS attendance,(SELECT COUNT(*) FROM certificates WHERE event_id=?) AS certificates,(SELECT COUNT(*) FROM registrations WHERE event_id=? AND payment_status='verified') AS verifiedPayments,(SELECT COUNT(*) FROM registrations WHERE event_id=? AND payment_status='pending') AS pendingPayments,(SELECT COUNT(*) FROM registrations WHERE event_id=? AND payment_status='rejected') AS rejectedPayments,(SELECT COUNT(*) FROM event_gallery WHERE event_id=?) AS galleryPhotos,(SELECT COUNT(*) FROM event_gallery WHERE event_id=? AND is_published=1) AS publishedPhotos",[eventId,eventId,eventId,eventId,eventId,eventId,eventId,eventId]);
+  const [phases,participants,metrics]=await Promise.all([phasesPromise,participantsPromise,metricsPromise]);return {event,phases,participants,metrics};
 }
-function aiAnswerForEvent(query,event,phases) {
-  const field=aiFieldQuestion(query);
-  if (!event) return null;
-  if (field==='prizes') return aiClean(event.prizes) ? `Prize details for ${event.title}:\n${event.prizes}` : `Prize details have not been published for ${event.title} yet.`;
-  if (field==='objectives') return aiClean(event.objectives) ? `Objectives of ${event.title}:\n${event.objectives}` : `Objectives have not been published for ${event.title} yet.`;
-  if (field==='certificateDetails') return aiClean(event.certificateDetails) ? `Certificate details for ${event.title}:\n${event.certificateDetails}` : `Certificate details have not been published for ${event.title} yet.`;
-  if (field==='eligibility') return aiClean(event.eligibility) ? `Eligibility for ${event.title}:\n${event.eligibility}` : `Eligibility information has not been published for ${event.title} yet.`;
-  if (field==='rules') return aiClean(event.rules) ? `Rules and guidelines for ${event.title}:\n${event.rules}` : `Rules have not been published for ${event.title} yet.`;
-  if (field==='participationDetails') return aiClean(event.participationDetails) ? `Participation details for ${event.title}:\n${event.participationDetails}` : `Team or participation details have not been published for ${event.title} yet.`;
-  if (field==='registrationFee') return Number(event.isPaid) ? `The registration fee for ${event.title} is ₹${event.registrationFee ?? 'not specified'}.` : `${event.title} is free to register.`;
-  if (field==='venue') return `${event.title} will take place at ${event.venue || 'a venue that has not been published yet'}.`;
-  if (field==='date') return `${event.title} is scheduled for ${aiDate(event.date)}.`;
-  if (field==='time') return `${event.title} is scheduled at ${event.time || 'a time that has not been published yet'}.`;
-  if (field==='organizer') return `${event.title} is organized by ${event.college || 'the organizing college listed on NXTURE'}. Responsible faculty: ${event.responsibleFacultyName || 'not published'}.`;
-  if (field==='phases') {
-    if (!phases.length) return `No phases or rounds have been published for ${event.title} yet.`;
-    return `${event.title} has ${phases.length} phase${phases.length===1?'':'s'}:\n` + phases.map(p => `Phase ${p.phaseNumber}: ${p.phaseName} — ${p.status}${p.startDate || p.endDate ? ` (${p.startDate ? aiDate(p.startDate) : ''}${p.endDate ? ` to ${aiDate(p.endDate)}` : ''})` : ''}${p.resultPublished ? `\nResult: ${p.resultTitle || 'Published'}${p.resultDetails ? ` — ${p.resultDetails}` : ''}` : ''}`).join('\n');
+function reportNarrative(markdown){return String(markdown||"").split(/\r?\n/).map(x=>x.trim()).filter(Boolean).map(x=>({text:x.replace(/^#{1,3}\s*/,"").replace(/^[-*]\s+/,"• "),level:/^###\s/.test(x)?3:/^##\s/.test(x)?2:/^#\s/.test(x)?1:0}));}
+async function buildAiReport(data,result,format){
+  const event=data.event,metrics=data.metrics,phases=data.phases,participants=data.participants;
+  const title=String(result.reportTitle||event.title+" — Event Report").slice(0,180),narrative=reportNarrative(result.reportMarkdown||result.answer);
+  const details=[["Organizer",event.college],["Category",event.category],["Date",aiDate(event.date)],["Time",event.time],["Venue",event.venue],["Coordinator",event.responsibleFacultyName],["Status",event.status],["Participation",event.participationType],["Objectives",event.objectives],["Description",event.description],["Eligibility",event.eligibility],["Rules",event.rules],["Prizes",event.prizes],["Certificates",event.certificateDetails],["Participation details",event.participationDetails],["Registration fee",Number(event.isPaid)?"INR "+event.registrationFee:"Free"]];
+  if(format==="docx"){
+    const lib=require("docx"),children=[new lib.Paragraph({text:title,heading:lib.HeadingLevel.TITLE}),new lib.Paragraph({text:"Generated from NXTURE database records • "+new Date().toLocaleString("en-IN")}),new lib.Paragraph({text:"Event information",heading:lib.HeadingLevel.HEADING_1})];
+    details.forEach(x=>children.push(new lib.Paragraph({children:[new lib.TextRun({text:x[0]+": ",bold:true}),new lib.TextRun({text:String(x[1]||"Not provided")})]})));
+    children.push(new lib.Paragraph({text:"AI-prepared report",heading:lib.HeadingLevel.HEADING_1}));
+    narrative.forEach(x=>children.push(new lib.Paragraph({text:x.text,heading:x.level===1?lib.HeadingLevel.HEADING_1:x.level===2?lib.HeadingLevel.HEADING_2:x.level===3?lib.HeadingLevel.HEADING_3:undefined})));
+    children.push(new lib.Paragraph({text:"Participation and outcomes",heading:lib.HeadingLevel.HEADING_1}),new lib.Paragraph({text:"Registrations: "+metrics.registrations+" | Attendance: "+metrics.attendance+" | Certificates: "+metrics.certificates}),new lib.Paragraph({text:"Payments — verified: "+metrics.verifiedPayments+", pending: "+metrics.pendingPayments+", rejected: "+metrics.rejectedPayments}),new lib.Paragraph({text:"Event phases",heading:lib.HeadingLevel.HEADING_1}));
+    if(phases.length)phases.forEach(p=>children.push(new lib.Paragraph({text:"Phase "+p.phaseNumber+": "+p.phaseName+" — "+p.status+(p.description?" — "+p.description:"")+(p.resultPublished?" — Result: "+(p.resultTitle||"Published")+(p.resultDetails?": "+p.resultDetails:""):"")})));
+    children.push(new lib.Paragraph({text:"Registered participants",heading:lib.HeadingLevel.HEADING_1}));
+    const rows=[["Student","Student ID","Department","Year","Registration","Payment","Attendance","Certificate"]].concat(participants.map(p=>[p.studentName,p.studentId,p.department,p.year,p.registrationStatus,p.paymentStatus,p.attendanceStatus,p.certificateStatus].map(v=>String(v??"—"))));
+    children.push(new lib.Table({width:{size:100,type:lib.WidthType.PERCENTAGE},rows:rows.map(row=>new lib.TableRow({children:row.map(cell=>new lib.TableCell({children:[new lib.Paragraph({text:cell})]}))}))}));
+    return lib.Packer.toBuffer(new lib.Document({sections:[{children}]}));
   }
-  if (field==='description') return `${event.title}\n${event.description || 'A detailed description has not been published.'}`;
-  return `${event.title}\nCategory: ${event.category || 'not specified'}\nDescription: ${event.description || 'not published'}\nOrganizer: ${event.college || 'not published'}\nDate: ${aiDate(event.date)}\nTime: ${event.time || 'not published'}\nVenue: ${event.venue || 'not published'}\nRegistration: ${Number(event.isPaid) ? `₹${event.registrationFee ?? 'not specified'}` : 'Free'}\nStatus: ${event.status || 'published'}`;
+  return new Promise((resolve,reject)=>{
+    const doc=new PDFDocument({size:"A4",margin:44}),chunks=[];doc.on("data",c=>chunks.push(c));doc.on("end",()=>resolve(Buffer.concat(chunks)));doc.on("error",reject);
+    const heading=(t,n)=>{doc.moveDown(.5);doc.font("Helvetica-Bold").fontSize(n||13).fillColor("#123d36").text(t,{width:500});doc.moveDown(.2);};
+    const line=(k,v)=>{doc.font("Helvetica-Bold").fontSize(9).fillColor("#28443f").text(k+": ",{continued:true});doc.font("Helvetica").fillColor("#263238").text(String(v===null||v===undefined||v===""?"Not provided":v),{width:500});};
+    doc.font("Helvetica-Bold").fontSize(20).fillColor("#123d36").text(title,{width:500});doc.moveDown(.3);doc.font("Helvetica").fontSize(8).fillColor("#71817d").text("Generated from NXTURE database records • "+new Date().toLocaleString("en-IN"));heading("Event information");
+    details.forEach(x=>line(x[0],x[1]));heading("AI-prepared report");
+    narrative.forEach(x=>{if(x.level)heading(x.text,x.level===1?15:x.level===2?12:10);else doc.font("Helvetica").fontSize(9).fillColor("#263238").text(x.text,{width:500,paragraphGap:3});});
+    heading("Participation and outcomes");line("Registrations",metrics.registrations);line("Attendance",metrics.attendance);line("Certificates issued",metrics.certificates);line("Payments","Verified "+metrics.verifiedPayments+" • Pending "+metrics.pendingPayments+" • Rejected "+metrics.rejectedPayments);
+    heading("Event phases");if(phases.length)phases.forEach(p=>line("Phase "+p.phaseNumber+" — "+p.phaseName,p.status+(p.description?" | "+p.description:"")+(p.resultPublished?" | Result: "+(p.resultTitle||"Published")+(p.resultDetails?" — "+p.resultDetails:""):"")));else doc.font("Helvetica").fontSize(9).text("No phases have been recorded.");
+    heading("Registered participants");doc.font("Helvetica-Bold").fontSize(7).text("Student | Student ID | Department | Year | Registration | Payment | Attendance | Certificate",{width:500});
+    participants.forEach(p=>doc.font("Helvetica").fontSize(7).text([p.studentName,p.studentId,p.department,p.year,p.registrationStatus,p.paymentStatus,p.attendanceStatus,p.certificateStatus].map(v=>String(v??"—")).join(" | "),{width:500}));
+    doc.end();
+  });
 }
-
-async function handleAiAssistant(req, res) {
-  try {
-    const query = String(req.body.query || '').trim();
-    const contextEventId = Number(req.body.contextEventId) || null;
-    if (!query) return res.status(400).json({message:'Ask me a question about information available on NXTURE.'});
-    if (query.length > 500) return res.status(400).json({message:'Please keep your question below 500 characters.'});
-
-    const role = req.user.role;
-    let events = [];
-    let registrations = [];
-    let scopeLabel = '';
-
-    if (role === 'student') {
-      events = await all(`${eventSelect()} WHERE COALESCE(e.status,'published') IN ('published','live','completed') AND (LOWER(REPLACE(COALESCE(e.participation_type,'college'),'-','_')) IN ('inter_college','open') OR LOWER(TRIM(e.college))=LOWER(TRIM(?))) ORDER BY datetime(e.date||' '||e.time) ASC`, [req.user.college]);
-      registrations = await all(`SELECT r.id,r.event_id AS eventId,r.status,r.payment_status AS paymentStatus,e.title AS eventTitle,e.date,e.time,e.venue,e.is_paid AS isPaid,e.registration_fee AS registrationFee,e.college AS organizerCollege FROM registrations r JOIN events e ON e.id=r.event_id WHERE r.student_id=? ORDER BY r.registered_at DESC`, [req.user.id]);
-      scopeLabel = 'events available to you';
-    } else if (role === 'faculty') {
-      events = await all(`${eventSelect()} WHERE e.responsible_faculty_id=? ORDER BY datetime(e.date||' '||e.time) ASC`, [req.user.id]);
-      scopeLabel = 'events assigned to you';
-    } else if (role === 'admin') {
-      events = await all(`${eventSelect()} WHERE e.college=? ORDER BY datetime(e.date||' '||e.time) ASC`, [req.user.college]);
-      scopeLabel = 'events organized by your college';
+async function handleAiAssistant(req,res){
+  try{
+    const query=String(req.body.query||"").trim(),contextEventId=Number(req.body.contextEventId)||null,role=req.user.role;
+    if(!query)return res.status(400).json({message:"Ask a question about NXTURE."});
+    if(query.length>1200)return res.status(400).json({message:"Please keep your message below 1,200 characters."});
+    let events=[],studentRegistrations=[];
+    if(role==="student"){
+      events=await all(eventSelect()+" WHERE COALESCE(e.status,'published') IN ('published','live','completed') AND (LOWER(REPLACE(COALESCE(e.participation_type,'college'),'-','_')) IN ('inter_college','open') OR LOWER(TRIM(e.college))=LOWER(TRIM(?))) ORDER BY datetime(e.date||' '||e.time) ASC",[req.user.college]);
+      studentRegistrations=await all("SELECT r.status,r.payment_status AS paymentStatus,e.id AS eventId,e.title AS eventTitle,e.date,e.time,e.venue FROM registrations r JOIN events e ON e.id=r.event_id WHERE r.student_id=? ORDER BY r.registered_at DESC",[req.user.id]);
+    }else if(role==="faculty")events=await all(eventSelect()+" WHERE e.responsible_faculty_id=? ORDER BY datetime(e.date||' '||e.time) ASC",[req.user.id]);
+    else if(role==="admin")events=await all(eventSelect()+" WHERE e.college=? ORDER BY datetime(e.date||' '||e.time) ASC",[req.user.college]);
+    const selected=aiFindEvent(query,events,contextEventId)||(events.length===1?events[0]:null);
+    const details=selected?await getEventReportData(selected.id):null;
+    const result=await callNxtureAI(query,aiSafeHistory(req.body.history),role,events,selected,details,studentRegistrations);
+    if(result.action==="report"){
+      if(!["admin","faculty"].includes(role))return res.status(403).json({answer:"Only an administrator or the faculty member responsible for the event can generate its full report."});
+      if(!selected||!details)return res.json({answer:"Which event should I prepare the report for? Please mention its title."});
+      const format=/docx|word|document/.test(query.toLowerCase())?"docx":"pdf";
+      const buffer=await buildAiReport(details,result,format),id=crypto.randomUUID();
+      aiReportFiles.set(id,{buffer,ownerId:req.user.id,format,eventTitle:selected.title});
+      return res.json({answer:result.answer||"I've prepared the "+format.toUpperCase()+" report for "+selected.title+" using its NXTURE records.",grounded:true,eventId:selected.id,eventTitle:selected.title,reportUrl:"/api/ai-reports/"+id,reportFormat:format});
     }
-
-    const q = query.toLowerCase();
-
-    if (/^(what|which|show|list|display)?\s*(are there|is there|me)?\s*(the )?(available |upcoming |current )?events\b/.test(q) || /\b(upcoming events|available events|list events|show events)\b/.test(q)) {
-      const upcoming = events.filter(e => ['published','live'].includes(String(e.status || 'published'))).slice(0, 10);
-      const answer = upcoming.length
-        ? `Here are the current ${scopeLabel}:\n${upcoming.map(e => `• ${e.title} — ${aiDate(e.date)} — ${e.venue || 'Venue not published'}`).join('\n')}`
-        : `There are no current ${scopeLabel} right now.`;
-      return res.json({answer, grounded:true});
-    }
-
-    if (role === 'student' && /my registration|my registrations|registered event|did i register|my payment|payment status/.test(q)) {
-      if (!registrations.length) return res.json({answer:'You do not have any event registrations yet.',grounded:true});
-      const answer = `Your current registrations:\n${registrations.map(r => `• ${r.eventTitle} — ${r.status || 'registered'}${Number(r.isPaid) ? ` — Payment: ${r.paymentStatus || 'pending'}` : ''}`).join('\n')}`;
-      return res.json({answer,grounded:true});
-    }
-
-    const countQuestion = /(how many|number of|count|total).*(student|participant|registration|attendance|attended|certificate|payment)/.test(q)
-      || /(student|participant|registration|attendance|attended|certificate|payment).*(how many|number|count|total)/.test(q);
-    if ((role === 'admin' || role === 'faculty') && countQuestion) {
-      const event = aiFindEvent(query, events);
-      if (event) {
-        const counts = await get(`SELECT
-          (SELECT COUNT(*) FROM registrations WHERE event_id=?) AS registrations,
-          (SELECT COUNT(*) FROM attendance WHERE event_id=?) AS attendance,
-          (SELECT COUNT(*) FROM certificates WHERE event_id=?) AS certificates,
-          (SELECT COUNT(*) FROM registrations WHERE event_id=? AND payment_status='verified') AS verifiedPayments,
-          (SELECT COUNT(*) FROM registrations WHERE event_id=? AND payment_status='pending') AS pendingPayments,
-          (SELECT COUNT(*) FROM registrations WHERE event_id=? AND payment_status='rejected') AS rejectedPayments`, [event.id,event.id,event.id,event.id,event.id,event.id]);
-        if (/attendance|attended/.test(q)) return res.json({answer:`${event.title} has ${counts.attendance || 0} attendance record${Number(counts.attendance) === 1 ? '' : 's'} out of ${event.registrationCount || 0} registration${Number(event.registrationCount) === 1 ? '' : 's'}.`,grounded:true,eventId:event.id,eventTitle:event.title});
-        if (/certificate/.test(q)) return res.json({answer:`${event.title} has ${counts.certificates || 0} certificate${Number(counts.certificates) === 1 ? '' : 's'} issued.`,grounded:true,eventId:event.id,eventTitle:event.title});
-        if (/payment/.test(q)) return res.json({answer:`For ${event.title}: ${counts.verifiedPayments || 0} verified, ${counts.pendingPayments || 0} pending, and ${counts.rejectedPayments || 0} rejected payment record${Number(counts.verifiedPayments)+Number(counts.pendingPayments)+Number(counts.rejectedPayments) === 1 ? '' : 's'}.`,grounded:true,eventId:event.id,eventTitle:event.title});
-        return res.json({answer:`${event.title} currently has ${event.registrationCount || 0} registration${Number(event.registrationCount) === 1 ? '' : 's'}.`,grounded:true,eventId:event.id,eventTitle:event.title});
-      }
-      if (/all|overall|total/.test(q)) {
-        // Keep aggregate answers inside the caller's authorized scope.
-        const scopeSql = role === 'faculty' ? 'e.responsible_faculty_id=?' : 'e.college=?';
-        const scopeValue = role === 'faculty' ? req.user.id : req.user.college;
-        const counts = await get(`SELECT
-          (SELECT COUNT(*) FROM registrations r JOIN events e ON e.id=r.event_id WHERE ${scopeSql}) AS registrations,
-          (SELECT COUNT(*) FROM attendance a JOIN events e ON e.id=a.event_id WHERE ${scopeSql}) AS attendance,
-          (SELECT COUNT(*) FROM certificates c JOIN events e ON e.id=c.event_id WHERE ${scopeSql}) AS certificates`, [scopeValue,scopeValue,scopeValue]);
-        const scopeText = role === 'faculty' ? 'your assigned events' : "your college's events";
-        if (/attendance|attended/.test(q)) return res.json({answer:`Across ${scopeText}, there are ${counts.attendance || 0} attendance records.`,grounded:true});
-        if (/certificate/.test(q)) return res.json({answer:`Across ${scopeText}, ${counts.certificates || 0} certificates have been issued.`,grounded:true});
-        return res.json({answer:`Across ${scopeText}, there are ${counts.registrations || 0} registrations.`,grounded:true});
-      }
-    }
-
-    const event = aiFindEvent(query, events, contextEventId);
-    if (event) {
-      const phases = await getEventPhases(event.id);
-      const answer = aiAnswerForEvent(query,event,phases);
-      return res.json({answer,grounded:true,eventId:event.id,eventTitle:event.title});
-    }
-
-    if (/hello|hi|hey|help|what can you do/.test(q)) {
-      const intro = role === 'admin'
-        ? 'Hi! I am the NXTURE AI Assistant for Admin. Ask me about events, registrations, participant counts, attendance, certificates, payments, phases, results, or college event information.'
-        : role === 'faculty'
-          ? 'Hi! I am the NXTURE AI Assistant for Faculty. Ask me about your assigned events, participant counts, attendance, certificates, payments, phases, results, or event information.'
-          : 'Hi! I am the NXTURE AI Assistant for Students. Ask me about events, dates, venues, objectives, prizes, certificates, eligibility, rules, registration fees, phases, published results, or your registrations.';
-      return res.json({answer:intro,grounded:true});
-    }
-
-    return res.json({answer:'I could not find that information in the NXTURE website data currently available to you. I do not want to guess or invent an answer. Try asking ‘show upcoming events’, or include an event name such as ‘CodeStorm’ and ask about its date, venue, prizes, rules, eligibility, phases, results, registrations, attendance, or certificates.',grounded:false});
-  } catch (e) {
-    console.error(e);
-    res.status(500).json({message:'The AI assistant could not process your question right now.'});
-  }
+    return res.json({answer:String(result.answer||"I couldn't prepare an answer from the available NXTURE records."),grounded:true,eventId:Number(result.eventId)||selected?.id||null});
+  }catch(e){console.error("NXTURE AI assistant error:",e);res.status(e.status||500).json({message:e.message||"The AI assistant could not process your request right now."});}
 }
+app.post('/api/ai-assistant',auth(),handleAiAssistant);
+app.post('/api/student/ai-assistant',auth('student'),handleAiAssistant);
 
-app.post('/api/ai-assistant', auth(), handleAiAssistant);
-app.post('/api/student/ai-assistant', auth('student'), handleAiAssistant);
 
-app.get("/api/health",(req,res)=>res.json({status:"ok",database:"sqlite",otpAuth:true}));
+
+
+app.get("/api/ai-reports/:reportId",auth(),(req,res)=>{
+  const report=aiReportFiles.get(String(req.params.reportId));
+  if(!report||Number(report.ownerId)!==Number(req.user.id))return res.status(404).json({message:"Report not found or access denied."});
+  const safe=String(report.eventTitle||"event").replace(/[^a-z0-9]+/gi,"-").replace(/^-|-$/g,"").slice(0,70)||"event";
+  res.setHeader("Content-Type",report.format==="docx"?"application/vnd.openxmlformats-officedocument.wordprocessingml.document":"application/pdf");
+  res.setHeader("Content-Disposition","attachment; filename=\"NXTURE-"+safe+"-Report."+report.format+"\"");
+  res.send(report.buffer);
+});
+
+
+async function buildStandaloneEventReport(data){
+  const {event,phases,participants,metrics}=data;
+  return new Promise((resolve,reject)=>{
+    const doc=new PDFDocument({size:"A4",margin:48,bufferPages:true}),chunks=[];
+    doc.on("data",chunk=>chunks.push(chunk));doc.on("error",reject);
+    doc.on("end",()=>resolve(Buffer.concat(chunks)));
+    const ink="#17352f",muted="#64756f",teal="#16796b",pale="#edf5f2",line="#dce7e2";
+    const safe=v=>String(v===null||v===undefined||v===""?"Not provided":v);
+    const section=(label)=>{doc.moveDown(0.7);doc.font("Helvetica-Bold").fontSize(13).fillColor(teal).text(label.toUpperCase());doc.moveTo(48,doc.y+5).lineTo(547,doc.y+5).strokeColor(line).lineWidth(1).stroke();doc.moveDown(0.6);};
+    const field=(label,value)=>{doc.font("Helvetica-Bold").fontSize(9).fillColor(ink).text(label+": ",{continued:true});doc.font("Helvetica").fontSize(9).fillColor("#263b35").text(safe(value),{width:490});doc.moveDown(0.28);};
+    const card=(x,y,w,label,value)=>{doc.roundedRect(x,y,w,62,9).fill(pale);doc.font("Helvetica").fontSize(8).fillColor(muted).text(label.toUpperCase(),x+10,y+11,{width:w-20});doc.font("Helvetica-Bold").fontSize(20).fillColor(ink).text(String(value??0),x+10,y+29,{width:w-20});};
+    const title=String(event.title||"Campus Event").slice(0,160);
+    // Cover page
+    doc.rect(0,0,595,842).fill("#f5f8f7");
+    doc.rect(0,0,595,245).fill(ink);
+    doc.rect(48,58,54,5).fill("#55c5ad");
+    doc.font("Helvetica-Bold").fontSize(10).fillColor("#a9d9ce").text("NXTURE  /  CAMPUS EVENT OS",48,82,{characterSpacing:1.4});
+    doc.font("Helvetica-Bold").fontSize(30).fillColor("#ffffff").text("EVENT REPORT",48,160,{width:490});
+    doc.font("Helvetica").fontSize(13).fillColor("#dcebe6").text("Official event summary and participation record",48,205,{width:490});
+    doc.font("Helvetica-Bold").fontSize(24).fillColor(ink).text(title,48,310,{width:490});
+    doc.moveDown(0.6);
+    doc.font("Helvetica").fontSize(11).fillColor(muted).text([event.category,aiDate(event.date),event.venue].filter(Boolean).join("  •  "),{width:490});
+    doc.roundedRect(48,445,499,128,12).fill("#ffffff");
+    doc.font("Helvetica-Bold").fontSize(9).fillColor(teal).text("PREPARED FROM VERIFIED NXTURE RECORDS",68,468);
+    doc.font("Helvetica").fontSize(10).fillColor(ink).text("This report consolidates the event information, registrations, attendance, payment status, phases and certificate records available in the NXTURE database at the time of generation.",68,492,{width:455,lineGap:4});
+    doc.font("Helvetica").fontSize(9).fillColor(muted).text("Generated: "+new Date().toLocaleString("en-IN"),48,760);
+    // Event information page
+    doc.addPage();
+    doc.font("Helvetica-Bold").fontSize(20).fillColor(ink).text("Event overview",{width:490});
+    doc.font("Helvetica").fontSize(9).fillColor(muted).text("Event information and operational details",{width:490});
+    section("Event details");
+    [["Organizer / College",event.college],["Event category",event.category],["Date",aiDate(event.date)],["Time",event.time],["Venue",event.venue],["Coordinator",event.responsibleFacultyName],["Event status",event.status],["Participation scope",event.participationType],["Registration fee",Number(event.isPaid)?"INR "+event.registrationFee:"Free"],["Eligibility",event.eligibility],["Objectives",event.objectives],["Description",event.description],["Rules and guidelines",event.rules],["Prizes",event.prizes],["Certificate details",event.certificateDetails],["Participation details",event.participationDetails]].forEach(([k,v])=>field(k,v));
+    // Metrics and phases
+    doc.addPage();doc.font("Helvetica-Bold").fontSize(20).fillColor(ink).text("Participation & outcomes");
+    doc.font("Helvetica").fontSize(9).fillColor(muted).text("Database-backed event statistics");
+    const y=doc.y+22,w=116;card(48,y,w,"Registrations",metrics.registrations);card(176,y,w,"Attendance",metrics.attendance);card(304,y,w,"Certificates",metrics.certificates);card(432,y,w,"Gallery photos",metrics.galleryPhotos);
+    doc.y=y+86;section("Payment summary");
+    field("Verified payments",metrics.verifiedPayments);field("Pending payments",metrics.pendingPayments);field("Rejected payments",metrics.rejectedPayments);
+    section("Event phases and results");
+    if(phases.length)phases.forEach(p=>{field("Phase "+p.phaseNumber+" — "+p.phaseName,[p.status,p.description,p.resultPublished?("Result: "+(p.resultTitle||"Published")+" "+(p.resultDetails||"")):""].filter(Boolean).join(" | "));});
+    else doc.font("Helvetica").fontSize(9).fillColor(muted).text("No event phases have been recorded.");
+    // Participant register
+    doc.addPage();doc.font("Helvetica-Bold").fontSize(20).fillColor(ink).text("Participant register");
+    doc.font("Helvetica").fontSize(9).fillColor(muted).text(participants.length+" registration record(s) included");
+    doc.moveDown(1);
+    const columns=[["Student",130],["Student ID",70],["Department",75],["Year",30],["Payment",62],["Attendance",65],["Certificate",67]];
+    const drawHeader=()=>{let x=48;const yy=doc.y;doc.rect(48,yy,499,24).fill(ink);columns.forEach(([label,width])=>{doc.font("Helvetica-Bold").fontSize(7).fillColor("#ffffff").text(label,x+4,yy+8,{width:width-7,ellipsis:true});x+=width;});doc.y=yy+29;};
+    drawHeader();
+    participants.forEach((p,index)=>{if(doc.y>760){doc.addPage();doc.font("Helvetica-Bold").fontSize(14).fillColor(ink).text("Participant register (continued)");doc.moveDown(.6);drawHeader();}const vals=[p.studentName,p.studentId,p.department,p.year,p.paymentStatus,p.attendanceStatus,p.certificateStatus];let x=48;const yy=doc.y;const rowHeight=30;if(index%2===0)doc.rect(48,yy-3,499,rowHeight).fill("#f1f6f4");vals.forEach((v,i)=>{doc.font("Helvetica").fontSize(7).fillColor(ink).text(safe(v),x+4,yy+5,{width:columns[i][1]-7,height:20,ellipsis:true});x+=columns[i][1];});doc.y=yy+rowHeight;});
+    if(!participants.length)doc.font("Helvetica").fontSize(9).fillColor(muted).text("No participant registrations are currently recorded.");
+    // Consistent footer on every page
+    const range=doc.bufferedPageRange();
+    for(let i=0;i<range.count;i++){doc.switchToPage(range.start+i);if(i>0){doc.save();doc.moveTo(48,35).lineTo(547,35).strokeColor(line).stroke();doc.font("Helvetica").fontSize(7).fillColor(muted).text("NXTURE EVENT REPORT  •  "+title,48,22,{width:499});doc.restore();}doc.save();doc.moveTo(48,802).lineTo(547,802).strokeColor(line).stroke();doc.font("Helvetica").fontSize(8).fillColor(muted).text("Confidential event record  |  Generated "+new Date().toLocaleDateString("en-IN"),48,812,{width:400});doc.text("Page "+(i+1)+" of "+range.count,460,812,{width:87,align:"right"});doc.restore();}
+    doc.end();
+  });
+}
+app.get("/api/reports/events/:eventId.pdf",auth(),async(req,res)=>{
+  try{
+    if(!["admin","faculty"].includes(req.user.role))return res.status(403).json({message:"Only administrators and assigned faculty can download event reports."});
+    const event=await get("SELECT id,college,responsible_faculty_id FROM events WHERE id=?",[Number(req.params.eventId)]);
+    if(!event)return res.status(404).json({message:"Event not found."});
+    if(!canManageEvent(req.user,event))return res.status(403).json({message:"You can only download reports for events within your access."});
+    const data=await getEventReportData(event.id);if(!data)return res.status(404).json({message:"Event report data not found."});
+    const buffer=await buildStandaloneEventReport(data),safe=String(data.event.title||"event").replace(/[^a-z0-9]+/gi,"-").replace(/^-|-$/g,"").slice(0,70)||"event";
+    res.setHeader("Content-Type","application/pdf");res.setHeader("Content-Disposition",'attachment; filename="NXTURE-'+safe+'-Event-Report.pdf"');res.setHeader("Content-Length",buffer.length);res.send(buffer);
+  }catch(error){console.error("Standalone event report error:",error);res.status(500).json({message:"Unable to generate the event report."});}
+});
+
+function canManageEvent(user,event){
+  if(!user||!event)return false;
+  if(user.role==="admin")return String(user.college||"").toLowerCase()===String(event.college||"").toLowerCase();
+  if(user.role==="faculty")return Number(event.responsible_faculty_id)===Number(user.id);
+  return false;
+}
+app.get("/api/events/:eventId/gallery",auth(),async(req,res)=>{
+  try{
+    const event=await get("SELECT id,college,status,responsible_faculty_id,participation_type FROM events WHERE id=?",[Number(req.params.eventId)]);
+    if(!event)return res.status(404).json({message:"Event not found."});
+    if(req.user.role==="student"){
+      const sameCollege=String(event.college).toLowerCase()===String(req.user.college).toLowerCase();const participation=String(event.participation_type||"college").toLowerCase().replace(/-/g,"_");if(!["published","live","completed"].includes(String(event.status||"published"))||(!sameCollege&&!["inter_college","open"].includes(participation)))return res.status(404).json({message:"Gallery not available."});
+      const photos=await all("SELECT id,image_url AS imageUrl,caption,created_at AS createdAt FROM event_gallery WHERE event_id=? AND is_published=1 ORDER BY created_at DESC",[event.id]);
+      return res.json({photos});
+    }
+    if(!canManageEvent(req.user,event))return res.status(403).json({message:"You can only view galleries for events within your access."});
+    const photos=await all("SELECT id,image_url AS imageUrl,caption,is_published AS isPublished,created_at AS createdAt FROM event_gallery WHERE event_id=? ORDER BY created_at DESC",[event.id]);
+    res.json({photos});
+  }catch(e){console.error(e);res.status(500).json({message:"Unable to load event gallery."});}
+});
+app.post("/api/events/:eventId/gallery",auth(),upload.single("photo"),async(req,res)=>{
+  try{
+    const event=await get("SELECT id,college,responsible_faculty_id FROM events WHERE id=?",[Number(req.params.eventId)]);
+    if(!event||!canManageEvent(req.user,event)){if(req.file)fs.unlink(req.file.path,()=>{});return res.status(event?403:404).json({message:event?"You can only add photos to events within your access.":"Event not found."});}
+    if(!req.file)return res.status(400).json({message:"Choose a JPG, PNG or WEBP image."});
+    const caption=String(req.body.caption||"").trim().slice(0,240);
+    const result=await run("INSERT INTO event_gallery(event_id,uploaded_by,image_url,caption,is_published) VALUES(?,?,?,?,1)",[event.id,req.user.id,"/uploads/events/"+req.file.filename,caption]);
+    const photo=await get("SELECT id,image_url AS imageUrl,caption,is_published AS isPublished,created_at AS createdAt FROM event_gallery WHERE id=?",[result.id]);
+    res.status(201).json({message:"Photo added to event gallery.",photo});
+  }catch(e){if(req.file)fs.unlink(req.file.path,()=>{});console.error(e);res.status(500).json({message:"Unable to upload photo."});}
+});
+app.patch("/api/events/:eventId/gallery/:photoId",auth(),async(req,res)=>{
+  try{
+    const event=await get("SELECT id,college,responsible_faculty_id FROM events WHERE id=?",[Number(req.params.eventId)]);
+    if(!event||!canManageEvent(req.user,event))return res.status(event?403:404).json({message:"Event not found or access denied."});
+    const photo=await get("SELECT id FROM event_gallery WHERE id=? AND event_id=?",[Number(req.params.photoId),event.id]);
+    if(!photo)return res.status(404).json({message:"Photo not found."});
+    const published=req.body.isPublished===true||req.body.isPublished===1||req.body.isPublished==="true"?1:0;
+    await run("UPDATE event_gallery SET is_published=? WHERE id=?",[published,photo.id]);
+    res.json({message:published?"Photo published.":"Photo hidden from students."});
+  }catch(e){console.error(e);res.status(500).json({message:"Unable to update photo visibility."});}
+});
+app.delete("/api/events/:eventId/gallery/:photoId",auth(),async(req,res)=>{
+  try{
+    const event=await get("SELECT id,college,responsible_faculty_id FROM events WHERE id=?",[Number(req.params.eventId)]);
+    if(!event||!canManageEvent(req.user,event))return res.status(event?403:404).json({message:"Event not found or access denied."});
+    const photo=await get("SELECT id,image_url AS imageUrl FROM event_gallery WHERE id=? AND event_id=?",[Number(req.params.photoId),event.id]);
+    if(!photo)return res.status(404).json({message:"Photo not found."});
+    await run("DELETE FROM event_gallery WHERE id=?",[photo.id]);
+    const diskPath=path.resolve(uploadRoot,String(photo.imageUrl||"").replace(/^\/uploads\//,""));
+    if(diskPath.startsWith(path.resolve(uploadRoot)+path.sep))fs.unlink(diskPath,()=>{});
+    res.json({message:"Photo removed from the event gallery."});
+  }catch(e){console.error(e);res.status(500).json({message:"Unable to delete photo."});}
+});
+app.get("/api/health",(req,res)=>res.json({status:"ok",database:"sqlite",otpAuth:true,storage:process.env.UPLOAD_DIR ? "configured" : "local"}));
 app.get("/",(req,res)=>res.sendFile(path.join(frontendRoot,"index.html")));
 
-initDatabase().then(()=>app.listen(PORT,()=>console.log(`NXTURE server running at http://localhost:${PORT}`))).catch(e=>{console.error("Database initialization failed:",e);process.exit(1);});
+initDatabase().then(()=>app.listen(PORT,"0.0.0.0",()=>console.log(`NXTURE server running on port ${PORT}`))).catch(e=>{console.error("Database initialization failed:",e);process.exit(1);});

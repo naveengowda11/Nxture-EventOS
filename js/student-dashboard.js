@@ -322,33 +322,24 @@ window.setInterval(loadDashboardData, 15000);
 
 
 function initAiAssistant(){
-  const open=document.getElementById('ai-assistant-open');
-  const close=document.getElementById('ai-assistant-close');
-  const panel=document.getElementById('ai-assistant-panel');
-  const form=document.getElementById('ai-assistant-form');
-  const input=document.getElementById('ai-assistant-input');
-  const messages=document.getElementById('ai-assistant-messages');
-  if(!open||!close||!panel||!form||!input||!messages)return;
-  let contextEventId=null;
-  const addMessage=(text,type)=>{const div=document.createElement('div');div.className=`ai-message ${type==='user'?'ai-user':'ai-bot'}`;div.textContent=text;messages.appendChild(div);messages.scrollTop=messages.scrollHeight;return div;};
-  open.addEventListener('click',()=>{panel.hidden=false;input.focus();});
-  close.addEventListener('click',()=>{panel.hidden=true;});
-  form.addEventListener('submit',async e=>{
-    e.preventDefault();
-    const query=input.value.trim(); if(!query)return;
-    addMessage(query,'user'); input.value=''; input.disabled=true; form.querySelector('button').disabled=true;
-    const thinking=addMessage('Checking the information published on NXTURE...','bot');
-    try{
-      const response=await fetch('/api/student/ai-assistant',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${localStorage.getItem('nxture_token')}`},body:JSON.stringify({query,contextEventId})});
-      const data=await response.json().catch(()=>({}));
-      if(!response.ok)throw new Error(data.message||'Unable to answer right now.');
-      thinking.textContent=data.answer||'I could not find that information in the website data.';
-      if(data.eventId)contextEventId=data.eventId;
-    }catch(error){thinking.textContent=error.message||'Unable to answer right now.';}
-    finally{input.disabled=false;form.querySelector('button').disabled=false;input.focus();}
-  });
+ const open=document.getElementById('ai-assistant-open'),close=document.getElementById('ai-assistant-close'),panel=document.getElementById('ai-assistant-panel'),form=document.getElementById('ai-assistant-form'),input=document.getElementById('ai-assistant-input'),messages=document.getElementById('ai-assistant-messages');
+ if(!open||!close||!panel||!form||!input||!messages)return;
+ let contextEventId=null;const history=[];
+ const addMessage=(text,type)=>{const div=document.createElement('div');div.className='ai-message '+(type==='user'?'ai-user':'ai-bot');div.textContent=text;messages.appendChild(div);messages.scrollTop=messages.scrollHeight;return div;};
+ open.addEventListener('click',()=>{panel.hidden=false;input.focus();});close.addEventListener('click',()=>{panel.hidden=true;});
+ form.addEventListener('submit',async e=>{
+  e.preventDefault();const query=input.value.trim();if(!query)return;
+  addMessage(query,'user');input.value='';input.disabled=true;form.querySelector('button').disabled=true;
+  const thinking=addMessage('Thinking through your NXTURE data...','bot'),priorHistory=history.slice(-24);
+  try{
+   const response=await fetch('/api/student/ai-assistant',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+localStorage.getItem('nxture_token')},body:JSON.stringify({query,contextEventId,history:priorHistory})});
+   const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.message||'Unable to answer right now.');
+   thinking.textContent=data.answer||'I could not find that information in NXTURE.';if(data.eventId)contextEventId=data.eventId;
+   history.push({role:'user',content:query},{role:'assistant',content:data.answer||''});
+  }catch(error){thinking.textContent=error.message||'Unable to answer right now.';history.push({role:'user',content:query},{role:'assistant',content:thinking.textContent});}
+  finally{input.disabled=false;form.querySelector('button').disabled=false;input.focus();}
+ });
 }
-
 document.addEventListener('DOMContentLoaded',initAiAssistant);
 
 

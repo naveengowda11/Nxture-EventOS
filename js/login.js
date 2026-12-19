@@ -67,13 +67,13 @@ function validateForm() {
   const email = emailInput.value.trim().toLowerCase();
 
   if (!email) {
-    emailError.textContent = "College email is required.";
+    emailError.textContent = "Email address is required.";
     emailInput.classList.add("invalid");
     valid = false;
   } else if (roleInput.value !== "admin" && !collegeEmailValid(email)) {
     emailError.textContent = roleInput.value === "student"
       ? "Enter a valid email address."
-      : "Use your official faculty email ending with @atme.edu.in.";
+      : "Use your registered faculty email address.";
     emailInput.classList.add("invalid");
     valid = false;
   }

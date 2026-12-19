@@ -37,7 +37,8 @@ Initially configured for **ATME College of Engineering**, the platform also supp
 - Review registration and payment-reference status.
 - Track attendance, certificates, and in-app notifications.
 - View event phase updates and published results.
-- Use the NXTURE AI Assistant to ask questions based on information available in the application.
+- Use the conversational NXTURE AI Assistant with recent chat context and answers grounded in authorized event records.
+- Ask the assistant to generate event reports as PDF or Word documents using the event database, including full participant and outcome details.
 
 ### Event management
 
@@ -105,7 +106,8 @@ Protected backend routes use authentication and role checks to restrict access t
 | Email | Nodemailer |
 | File uploads | Multer |
 | QR code generation | qrcode |
-| PDF generation | PDFKit |
+| Reports | PDFKit, docx |
+| Conversational AI | OpenAI-compatible Chat Completions API |
 
 The Express server serves both the frontend files and backend API. The current frontend does not require a separate framework build step.
 
@@ -180,13 +182,13 @@ Create a file named `.env` inside the `backend/` directory. See [Environment Var
 
 ### 4. Create the initial admin account
 
-Run the admin creation script from inside the `backend/` directory:
+For local development, run the admin creation script from inside the `backend/` directory:
 
 ```bash
 node create-admin.js
 ```
 
-Enter the requested admin details when prompted.
+For Render deployment, set `BOOTSTRAP_ADMIN_FIRST_NAME`, `BOOTSTRAP_ADMIN_LAST_NAME`, `BOOTSTRAP_ADMIN_EMAIL`, and `BOOTSTRAP_ADMIN_PASSWORD` in the service environment before the first startup. The backend creates the initial admin only when the persistent database contains no admin account. Use a password of at least 12 characters. After the first successful startup, remove the `BOOTSTRAP_ADMIN_*` values from Render. Existing admin accounts are never overwritten. `BOOTSTRAP_ADMIN_COLLEGE` is optional and defaults to ATME College of Engineering.
 
 ### 5. Start the application
 
@@ -222,6 +224,9 @@ JWT_SECRET=replace_with_a_long_random_secret
 EMAIL_SERVICE=gmail
 EMAIL_USER=your_email_address
 EMAIL_PASS=your_email_app_password
+AI_API_KEY=your_ai_provider_api_key
+AI_MODEL=gemini-3.8-flash
+AI_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai
 ```
 
 | Variable | Description |
@@ -231,8 +236,13 @@ EMAIL_PASS=your_email_app_password
 | `EMAIL_SERVICE` | Nodemailer email service. The backend defaults to Gmail when this is not set. |
 | `EMAIL_USER` | Email account used to send OTP and application emails. |
 | `EMAIL_PASS` | Email account app password or configured email credential. |
+| `AI_API_KEY` | Google Gemini API key. Required for AI chat and AI-authored reports; direct Gallery PDF downloads do not require it. |
+| `AI_MODEL` | Gemini model name. Suggested starting value: `gemini-3.8-flash`. Confirm availability and free-tier limits in Google AI Studio. |
+| `AI_BASE_URL` | Gemini OpenAI-compatible endpoint: `https://generativelanguage.googleapis.com/v1beta/openai`. |
+| `BOOTSTRAP_ADMIN_FIRST_NAME`, `BOOTSTRAP_ADMIN_LAST_NAME`, `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD` | Optional one-time first-admin bootstrap settings for a fresh deployment. Remove them after the admin is created. |
+| `BOOTSTRAP_ADMIN_COLLEGE` | Optional college name for the initial admin; defaults to ATME College of Engineering. |
 
-Email credentials are required for the email OTP workflows. For Gmail, use an app password where applicable. Never commit `.env` or publish email credentials.
+Email credentials are required for the email OTP workflows. For Gmail, use an app password where applicable. AI credentials are required for the conversational assistant and report generation. Add these variables to both local `backend/.env` and your hosting provider's environment settings. Never commit `.env` or publish credentials.
 
 ## Creating the First Admin
 
@@ -286,6 +296,15 @@ Keep the admin credentials private. Do not put real passwords in source code, sc
 2. Phase status and details can be updated through event management.
 3. When results are published, registered students can view the update through the student dashboard and in-app notifications.
 
+### Event gallery and PDF reports
+
+- Admins can upload, publish/hide, and delete photos for events belonging to their college.
+- Faculty can perform the same actions only for events assigned to them.
+- Students can view published photos for events available to their participation scope; they cannot upload, change, or delete gallery content.
+- Admins and assigned faculty can download a professionally formatted, multi-page PDF event report directly from the Event Gallery. This report is generated from SQLite records and works independently of the AI provider.
+- Admins and assigned faculty can also ask the AI assistant to generate customised PDF or Word reports from the selected event's database records. The Gallery download is retained as a fallback if AI services are unavailable.
+- Gallery images use the configured `UPLOAD_DIR`. On Render, keep this on the persistent disk mount (`/var/data/uploads`) or replace local storage with a durable object-storage provider before scaling to multiple instances.
+
 ## API Overview
 
 The backend exposes REST-style endpoints under `/api`.
@@ -299,7 +318,9 @@ The backend exposes REST-style endpoints under `/api`.
 | Student | `GET /api/student/dashboard`, `GET /api/student/notifications`, `POST /api/student/notifications/read` |
 | Faculty | `GET /api/faculty/dashboard`, `POST /api/faculty/events/:eventId/attendance`, `POST /api/faculty/scan-qr`, `POST /api/faculty/events/:eventId/certificate` |
 | Certificates | `GET /api/certificates/verify/:code` |
-| Assistant | `POST /api/ai-assistant`, `POST /api/student/ai-assistant` |
+| Assistant | `POST /api/ai-assistant`, `POST /api/student/ai-assistant`, `GET /api/ai-reports/:reportId` |
+| Event gallery | `GET/POST /api/events/:eventId/gallery`, `PATCH/DELETE /api/events/:eventId/gallery/:photoId` |
+| PDF reports | `GET /api/reports/events/:eventId.pdf` (admin or assigned faculty only) |
 | Health check | `GET /api/health` |
 
 For request payloads, validation rules, and authorization requirements, refer to the route handlers in `backend/server.js`.
@@ -312,6 +333,36 @@ For request payloads, validation rules, and authorization requirements, refer to
 - **Database:** SQLite is used by the current version. For deployment, ensure the database file is stored on persistent storage and backed up regularly.
 - **Uploads:** The backend creates upload directories at runtime. A deployment environment must allow file writes and preserve uploaded files.
 - **Production deployment:** Before public production use, configure a strong JWT secret, enable HTTPS, protect email credentials, review upload validation and rate limiting, and establish database/file backups.
+
+
+## Render Deployment (Initial Hosting)
+
+The repository includes a Render Blueprint in `render.yaml`.
+
+1. Push this branch to GitHub and open Render Dashboard.
+2. Choose **New → Blueprint**, connect this repository, and select the `feature/ai-gallery-reports` branch while reviewing the changes.
+3. Render reads `render.yaml` and provisions the Node web service with the backend working directory.
+4. The blueprint configures:
+   - `NODE_ENV=production`
+   - a generated `JWT_SECRET`
+   - SQLite database path `/var/data/nxture.db`
+   - upload directory `/var/data/uploads`
+   - a 1 GB persistent disk mounted at `/var/data`
+   - `/api/health` as the health-check endpoint
+5. After deployment, verify the service health endpoint and test student, faculty, and admin sign-in before sharing the URL.
+
+**Important:** Render's free web services have ephemeral filesystems and cannot attach persistent disks. This blueprint uses the Starter web-service plan because the current application uses SQLite and local upload storage. The persistent disk is billed separately. Do not downgrade to a free instance while relying on local SQLite/uploads, or data can be lost on restart, spin-down, or deploy.
+
+### Custom domain (later)
+
+When the Render URL is working:
+
+1. Open the Render web service → **Settings → Custom Domains**.
+2. Add the domain you purchased (for example, the root domain and/or `www` hostname).
+3. Copy the DNS records Render displays into your domain registrar's DNS settings.
+4. Wait for DNS propagation, then verify the domain in Render. Render provisions and renews TLS certificates and redirects HTTP to HTTPS.
+
+Keep the Render `onrender.com` address active as a fallback. Do not hardcode the future custom domain into API calls; use same-origin relative API paths wherever possible.
 
 ## Contributors
 

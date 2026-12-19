@@ -22,7 +22,7 @@ Open:
 3. The event is stored in SQLite and immediately becomes available to students from the same college.
 4. Students register from the event card.
 5. For paid events, the student sees the uploaded payment QR and submits the payment transaction/UTR reference.
-6. The registration, student name, student ID, college email, department, year and payment reference are visible in Admin registrations.
+6. The registration, student name, student ID, email address, department, year and payment reference are visible in Admin registrations.
 7. The responsible faculty sees only the events assigned to them and their registered students.
 8. Faculty can mark attendance and issue a certificate record after attendance is marked.
 9. Admin can see attendance and certificate status in the registration records.

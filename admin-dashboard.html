@@ -32,6 +32,7 @@
         <a class="nav-item" href="#analytics" data-section="analytics"><span>◌</span> Analytics</a>
         <a class="nav-item" href="#students" data-section="students"><span>○</span> Students</a>
         <a class="nav-item" href="#faculty" data-section="faculty"><span>◉</span> Faculty</a>
+        <a class="nav-item" href="#gallery" data-section="gallery"><span>▧</span> Event Gallery</a>
         <a class="nav-item" href="#feedback" data-section="feedback"><span>✉</span> Student Feedback</a>
       </nav>
 
@@ -215,7 +216,7 @@
               <div class="form-grid">
                 <div class="field"><label for="faculty-first-name">First name</label><input id="faculty-first-name" type="text" autocomplete="given-name"><small class="error" id="faculty-first-name-error"></small></div>
                 <div class="field"><label for="faculty-last-name">Last name</label><input id="faculty-last-name" type="text" autocomplete="family-name"><small class="error" id="faculty-last-name-error"></small></div>
-                <div class="field field-wide"><label for="faculty-email">College email</label><input id="faculty-email" type="email" placeholder="facultyname@atme.edu.in" autocomplete="email"><small class="error" id="faculty-email-error"></small></div>
+                <div class="field field-wide"><label for="faculty-email">Faculty email address</label><input id="faculty-email" type="email" placeholder="Enter faculty email address" autocomplete="email"><small class="error" id="faculty-email-error"></small></div>
                 <div class="field"><label for="faculty-department">Department</label><input id="faculty-department" type="text" placeholder="CSE - Data Science"><small class="error" id="faculty-department-error"></small></div>
                 <div class="field"><label for="faculty-designation">Designation</label><input id="faculty-designation" type="text" placeholder="Assistant Professor"><small class="error" id="faculty-designation-error"></small></div>
                 <div class="field field-wide"><label for="faculty-password">Initial password</label><input id="faculty-password" type="password" minlength="8"><small class="error" id="faculty-password-error"></small></div>
@@ -247,6 +248,7 @@
             </div>
           </section>
         </section>
+        <section class="admin-section" id="gallery"><div class="section-intro"><div><span class="section-label">EVENT MEDIA & REPORTS</span><h2>Event gallery</h2><p>Manage photos and download reports for events organized by your college.</p></div></div><section class="panel"><div id="nxture-gallery-content"></div></section></section>
       </div>
     </main>
   </div>
@@ -282,8 +284,37 @@
   <div class="toast" id="toast" aria-live="polite"></div>
   <script src="js/admin-dashboard.js"></script>
   <script>
-function initAiAssistant(){const open=document.getElementById('ai-assistant-open'),close=document.getElementById('ai-assistant-close'),panel=document.getElementById('ai-assistant-panel'),form=document.getElementById('ai-assistant-form'),input=document.getElementById('ai-assistant-input'),messages=document.getElementById('ai-assistant-messages');if(!open||!close||!panel||!form||!input||!messages)return;let contextEventId=null;const user=JSON.parse(localStorage.getItem('nxture_user')||'null');const role=user?.role||'student';const labels={student:['Student','Ask about events, registration, payments, phases or results.'],faculty:['Faculty','Ask about assigned events, participants, attendance, certificates or payments.'],admin:['Admin','Ask about events, registrations, attendance, certificates or payment counts.']};const info=labels[role]||labels.student;document.getElementById('ai-assistant-subtitle').textContent=info[1];document.getElementById('ai-welcome-message').textContent=`Hi! I’m the NXTURE AI Assistant for ${info[0]}. ${info[1]}`;const addMessage=(text,type)=>{const d=document.createElement('div');d.className=`ai-message ${type==='user'?'ai-user':'ai-bot'}`;d.textContent=text;messages.appendChild(d);messages.scrollTop=messages.scrollHeight;return d};open.addEventListener('click',()=>{panel.hidden=false;input.focus()});close.addEventListener('click',()=>panel.hidden=true);form.addEventListener('submit',async e=>{e.preventDefault();const query=input.value.trim();if(!query)return;addMessage(query,'user');input.value='';input.disabled=true;form.querySelector('button').disabled=true;const thinking=addMessage('Checking the information published on NXTURE...','bot');try{const r=await fetch('/api/ai-assistant',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${localStorage.getItem('nxture_token')}`},body:JSON.stringify({query,contextEventId})});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.message||'Unable to answer right now.');thinking.textContent=d.answer||'I could not find that information in the website data.';if(d.eventId)contextEventId=d.eventId}catch(err){thinking.textContent=err.message||'Unable to answer right now.'}finally{input.disabled=false;form.querySelector('button').disabled=false;input.focus()}})}
+function initAiAssistant(){
+ const open=document.getElementById('ai-assistant-open'),close=document.getElementById('ai-assistant-close'),panel=document.getElementById('ai-assistant-panel'),form=document.getElementById('ai-assistant-form'),input=document.getElementById('ai-assistant-input'),messages=document.getElementById('ai-assistant-messages');
+ if(!open||!close||!panel||!form||!input||!messages)return;
+ let contextEventId=null;const history=[];
+ const user=JSON.parse(localStorage.getItem('nxture_user')||'null'),role=user?.role||'student';
+ const labels={student:['Student','Ask about events, registration, payments, phases or results.'],faculty:['Faculty','Ask about assigned events, participants, attendance, certificates or payments.'],admin:['Admin','Ask about events, registrations, attendance, certificates or payment counts.']};
+ const info=labels[role]||labels.student,subtitle=document.getElementById('ai-assistant-subtitle'),welcome=document.getElementById('ai-welcome-message');
+ if(subtitle)subtitle.textContent=info[1];if(welcome)welcome.textContent='Hi! I’m the NXTURE AI Assistant for '+info[0]+'. '+info[1];
+ const addMessage=(text,type)=>{const d=document.createElement('div');d.className='ai-message '+(type==='user'?'ai-user':'ai-bot');d.textContent=text;messages.appendChild(d);messages.scrollTop=messages.scrollHeight;return d;};
+ open.addEventListener('click',()=>{panel.hidden=false;input.focus();});close.addEventListener('click',()=>panel.hidden=true);
+ form.addEventListener('submit',async e=>{
+  e.preventDefault();const query=input.value.trim();if(!query)return;
+  addMessage(query,'user');input.value='';input.disabled=true;form.querySelector('button').disabled=true;
+  const thinking=addMessage('Thinking through your NXTURE data...','bot'),priorHistory=history.slice(-24);
+  try{
+   const r=await fetch('/api/ai-assistant',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+localStorage.getItem('nxture_token')},body:JSON.stringify({query,contextEventId,history:priorHistory})});
+   const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.message||'Unable to answer right now.');
+   thinking.textContent=d.answer||'I could not find that information in NXTURE.';
+   if(d.eventId)contextEventId=d.eventId;
+   if(d.reportUrl){
+    const reportButton=document.createElement('button');reportButton.type='button';reportButton.textContent='Download '+String(d.reportFormat||'pdf').toUpperCase()+' report';reportButton.style.cssText='display:block;margin-top:9px;padding:8px 12px;border:0;border-radius:8px;background:#173f38;color:white;cursor:pointer';
+    reportButton.onclick=async()=>{reportButton.disabled=true;reportButton.textContent='Preparing download…';try{const rr=await fetch(d.reportUrl,{headers:{Authorization:'Bearer '+localStorage.getItem('nxture_token')}});if(!rr.ok){const er=await rr.json().catch(()=>({}));throw new Error(er.message||'Report download failed.');}const blob=await rr.blob(),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='NXTURE-event-report.'+(d.reportFormat==='docx'?'docx':'pdf');a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);reportButton.textContent='Downloaded';}catch(err){reportButton.textContent=err.message;reportButton.disabled=false;}};
+    thinking.appendChild(reportButton);
+   }
+   history.push({role:'user',content:query},{role:'assistant',content:d.answer||''});
+  }catch(err){thinking.textContent=err.message||'Unable to answer right now.';history.push({role:'user',content:query},{role:'assistant',content:thinking.textContent});}
+  finally{input.disabled=false;form.querySelector('button').disabled=false;input.focus();}
+ });
+}
 document.addEventListener('DOMContentLoaded',initAiAssistant);
 </script>
+  <script src="js/event-gallery.js"></script>
 </body>
 </html>
