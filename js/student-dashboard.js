@@ -265,13 +265,14 @@ function renderNotifications() {
   if (!panel) {
     panel = document.createElement("div");
     panel.id = "notifications-panel";
+    panel.hidden = true;
     panel.style.cssText = "position:fixed;right:24px;top:78px;width:min(380px,calc(100vw - 32px));max-height:70vh;overflow:auto;background:#fff;border:1px solid #dfe9e6;border-radius:16px;box-shadow:0 18px 50px rgba(20,50,45,.16);z-index:1000;padding:16px;";
     document.body.appendChild(panel);
   }
   if (!state.notifications.length) {
-    panel.innerHTML = '<strong>Notifications</strong><div style="padding:28px 4px;color:#75837f;text-align:center">No notifications yet.</div>';
+    panel.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center"><strong>Notifications</strong><button data-close-notifications style="border:0;background:none;cursor:pointer">✕</button></div><div style="padding:28px 4px;color:#75837f;text-align:center">No notifications yet.</div>';
   } else {
-    panel.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><strong>Notifications</strong><button id="mark-all-notifications" style="border:0;background:none;color:#16796b;cursor:pointer">Mark all read</button></div>' + state.notifications.map(n => `<div data-notification-id="${escapeHtml(String(n.id))}" style="padding:12px 2px;border-bottom:1px solid #edf2f0;${n.readAt ? '' : 'background:#f4faf8;'}"><strong>${escapeHtml(n.title)}</strong><p style="margin:5px 0;color:#65746f;font-size:13px">${escapeHtml(n.message)}</p><small style="color:#899590">${escapeHtml(new Date(n.createdAt).toLocaleString('en-IN'))}</small></div>`).join('');
+    panel.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><strong>Notifications</strong><span><button data-close-notifications style="border:0;background:none;cursor:pointer">✕</button><button id="mark-all-notifications" style="border:0;background:none;color:#16796b;cursor:pointer">Mark all read</button></span></div>' + state.notifications.map(n => `<div data-notification-id="${escapeHtml(String(n.id))}" style="padding:12px 2px;border-bottom:1px solid #edf2f0;${n.readAt ? '' : 'background:#f4faf8;'}"><strong>${escapeHtml(n.title)}</strong><p style="margin:5px 0;color:#65746f;font-size:13px">${escapeHtml(n.message)}</p><small style="color:#899590">${escapeHtml(new Date(n.createdAt).toLocaleString('en-IN'))}</small></div>`).join('');
     panel.querySelectorAll('[data-notification-id]').forEach(item => item.addEventListener('click', async () => {
       const id = item.dataset.notificationId;
       await fetch('/api/student/notifications/read',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${localStorage.getItem('nxture_token')}`},body:JSON.stringify({id})});
@@ -285,7 +286,8 @@ function renderNotifications() {
       renderStats(); renderNotifications();
     });
   }
-  panel.hidden = !panel.hidden;
+  panel.hidden = false;
+  panel.querySelector("[data-close-notifications]")?.addEventListener("click",()=>{panel.hidden=true;});
 }
 
 document.getElementById("notification-button").addEventListener("click", renderNotifications);
@@ -327,6 +329,7 @@ function initAiAssistant(){
   const input=document.getElementById('ai-assistant-input');
   const messages=document.getElementById('ai-assistant-messages');
   if(!open||!close||!panel||!form||!input||!messages)return;
+  let contextEventId=null;
   const addMessage=(text,type)=>{const div=document.createElement('div');div.className=`ai-message ${type==='user'?'ai-user':'ai-bot'}`;div.textContent=text;messages.appendChild(div);messages.scrollTop=messages.scrollHeight;return div;};
   open.addEventListener('click',()=>{panel.hidden=false;input.focus();});
   close.addEventListener('click',()=>{panel.hidden=true;});
@@ -336,13 +339,18 @@ function initAiAssistant(){
     addMessage(query,'user'); input.value=''; input.disabled=true; form.querySelector('button').disabled=true;
     const thinking=addMessage('Checking the information published on NXTURE...','bot');
     try{
-      const response=await fetch('/api/student/ai-assistant',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${localStorage.getItem('nxture_token')}`},body:JSON.stringify({query})});
+      const response=await fetch('/api/student/ai-assistant',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${localStorage.getItem('nxture_token')}`},body:JSON.stringify({query,contextEventId})});
       const data=await response.json().catch(()=>({}));
       if(!response.ok)throw new Error(data.message||'Unable to answer right now.');
       thinking.textContent=data.answer||'I could not find that information in the website data.';
+      if(data.eventId)contextEventId=data.eventId;
     }catch(error){thinking.textContent=error.message||'Unable to answer right now.';}
     finally{input.disabled=false;form.querySelector('button').disabled=false;input.focus();}
   });
 }
 
 document.addEventListener('DOMContentLoaded',initAiAssistant);
+
+
+const studentFeedbackForm=document.getElementById("student-feedback-form");
+if(studentFeedbackForm) studentFeedbackForm.addEventListener("submit",async event=>{event.preventDefault();const status=document.getElementById("feedback-status"),button=studentFeedbackForm.querySelector("button[type=submit]");button.disabled=true;status.textContent="Sending feedback…";try{const response=await fetch("/api/student/feedback",{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${localStorage.getItem("nxture_token")}`},body:JSON.stringify({rating:Number(document.getElementById("feedback-rating").value),message:document.getElementById("feedback-message").value.trim()})});const data=await response.json();if(!response.ok)throw new Error(data.message||"Unable to submit feedback.");status.textContent=data.message;studentFeedbackForm.reset();}catch(error){status.textContent=error.message;}finally{button.disabled=false;}});
