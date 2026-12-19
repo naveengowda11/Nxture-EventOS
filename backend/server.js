@@ -492,7 +492,7 @@ app.get("/api/events/:eventId/gallery",auth(),async(req,res)=>{
     const event=await get("SELECT id,college,status,responsible_faculty_id FROM events WHERE id=?",[Number(req.params.eventId)]);
     if(!event)return res.status(404).json({message:"Event not found."});
     if(req.user.role==="student"){
-      if(!["published","live","completed"].includes(String(event.status||"published"))||String(event.college).toLowerCase()!==String(req.user.college).toLowerCase())return res.status(404).json({message:"Gallery not available."});
+      const sameCollege=String(event.college).toLowerCase()===String(req.user.college).toLowerCase();const participation=String(event.participation_type||"college").toLowerCase().replace(/-/g,"_");if(!["published","live","completed"].includes(String(event.status||"published"))||(!sameCollege&&!["inter_college","open"].includes(participation)))return res.status(404).json({message:"Gallery not available."});
       const photos=await all("SELECT id,image_url AS imageUrl,caption,created_at AS createdAt FROM event_gallery WHERE event_id=? AND is_published=1 ORDER BY created_at DESC",[event.id]);
       return res.json({photos});
     }
@@ -543,10 +543,10 @@ app.get("/api/reports/events/:eventId.pdf",auth(),async(req,res)=>{
     if(!canManageEvent(req.user,event))return res.status(403).json({message:"You can only generate reports for events within your access."});
     const results=await Promise.all([
       get("SELECT COUNT(*) AS registrations,(SELECT COUNT(*) FROM attendance WHERE event_id=?) AS attendance,(SELECT COUNT(*) FROM certificates WHERE event_id=?) AS certificates FROM registrations WHERE event_id=?",[event.id,event.id,event.id]),
-      all("SELECT COALESCE(NULLIF(u.department,''),'Not provided') AS department,COUNT(*) AS total FROM registrations r JOIN users u ON u.id=r.student_id WHERE r.event_id=? GROUP BY department ORDER BY total DESC LIMIT 12",[event.id]),
+      all("SELECT COALESCE(NULLIF(u.department,''),'Not provided') AS department,COUNT(*) AS total FROM registrations r JOIN users u ON u.id=r.student_id WHERE r.event_id=? GROUP BY department ORDER BY total DESC LIMIT 8",[event.id]),
       get("SELECT COUNT(*) AS total,ROUND(AVG(rating),1) AS average FROM student_feedback WHERE college=?",[event.college]),
-      all("SELECT image_url AS imageUrl,caption FROM event_gallery WHERE event_id=? AND is_published=1 ORDER BY created_at DESC LIMIT 5",[event.id]),
-      all("SELECT phase_number AS phaseNumber,phase_name AS phaseName,status,result_published AS resultPublished,result_title AS resultTitle FROM event_phases WHERE event_id=? ORDER BY phase_number",[event.id])
+      all("SELECT image_url AS imageUrl,caption FROM event_gallery WHERE event_id=? AND is_published=1 ORDER BY created_at DESC LIMIT 2",[event.id]),
+      all("SELECT phase_number AS phaseNumber,phase_name AS phaseName,status,result_published AS resultPublished,result_title AS resultTitle FROM event_phases WHERE event_id=? ORDER BY phase_number LIMIT 8",[event.id])
     ]);
     const counts=results[0],departments=results[1],feedback=results[2],photos=results[3],phases=results[4];
     const coordinator=event.responsible_faculty_id?await get("SELECT first_name||' '||last_name AS name FROM users WHERE id=?",[event.responsible_faculty_id]):null;
@@ -554,7 +554,7 @@ app.get("/api/reports/events/:eventId.pdf",auth(),async(req,res)=>{
     const safeName=String(event.title||"Event").replace(/[^a-z0-9]+/gi,"-").replace(/^-|-$/g,"").slice(0,50);
     res.setHeader("Content-Type","application/pdf");res.setHeader("Content-Disposition",'attachment; filename="NXTURE-'+safeName+'-Report.pdf"');
     doc.pipe(res);
-    const line=(label,value)=>{doc.font("Helvetica-Bold").fontSize(9).fillColor("#28443f").text(label,{continued:true});doc.font("Helvetica").fillColor("#263238").text("  "+(value===null||value===undefined||String(value).trim()===""?"Not provided":String(value)),{paragraphGap:3});};
+    const line=(label,value)=>{const raw=value===null||value===undefined||String(value).trim()===""?"Not provided":String(value);const clipped=raw.length>220?raw.slice(0,217)+"...":raw;doc.font("Helvetica-Bold").fontSize(9).fillColor("#28443f").text(label,{continued:true});doc.font("Helvetica").fillColor("#263238").text("  "+clipped,{paragraphGap:3});};
     doc.font("Helvetica-Bold").fontSize(21).fillColor("#123d36").text("NXTURE | EVENT REPORT");
     doc.moveDown(.3);doc.font("Helvetica").fontSize(9).fillColor("#71817d").text("Generated from recorded event data • "+new Date().toLocaleString("en-IN"));
     doc.moveDown(.8);doc.font("Helvetica-Bold").fontSize(16).fillColor("#172b28").text(event.title||"Event");doc.moveDown(.4);
