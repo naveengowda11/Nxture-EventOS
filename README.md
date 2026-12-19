@@ -182,13 +182,13 @@ Create a file named `.env` inside the `backend/` directory. See [Environment Var
 
 ### 4. Create the initial admin account
 
-Run the admin creation script from inside the `backend/` directory:
+For local development, run the admin creation script from inside the `backend/` directory:
 
 ```bash
 node create-admin.js
 ```
 
-Enter the requested admin details when prompted.
+For Render deployment, set `BOOTSTRAP_ADMIN_FIRST_NAME`, `BOOTSTRAP_ADMIN_LAST_NAME`, `BOOTSTRAP_ADMIN_EMAIL`, and `BOOTSTRAP_ADMIN_PASSWORD` in the service environment before the first startup. The backend creates the initial admin only when the persistent database contains no admin account. Use a password of at least 12 characters. After the first successful startup, remove the `BOOTSTRAP_ADMIN_*` values from Render. Existing admin accounts are never overwritten. `BOOTSTRAP_ADMIN_COLLEGE` is optional and defaults to ATME College of Engineering.
 
 ### 5. Start the application
 
@@ -239,6 +239,8 @@ AI_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai
 | `AI_API_KEY` | Google Gemini API key. Required for AI chat and AI-authored reports; direct Gallery PDF downloads do not require it. |
 | `AI_MODEL` | Gemini model name. Suggested starting value: `gemini-3.8-flash`. Confirm availability and free-tier limits in Google AI Studio. |
 | `AI_BASE_URL` | Gemini OpenAI-compatible endpoint: `https://generativelanguage.googleapis.com/v1beta/openai`. |
+| `BOOTSTRAP_ADMIN_FIRST_NAME`, `BOOTSTRAP_ADMIN_LAST_NAME`, `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD` | Optional one-time first-admin bootstrap settings for a fresh deployment. Remove them after the admin is created. |
+| `BOOTSTRAP_ADMIN_COLLEGE` | Optional college name for the initial admin; defaults to ATME College of Engineering. |
 
 Email credentials are required for the email OTP workflows. For Gmail, use an app password where applicable. AI credentials are required for the conversational assistant and report generation. Add these variables to both local `backend/.env` and your hosting provider's environment settings. Never commit `.env` or publish credentials.
 
