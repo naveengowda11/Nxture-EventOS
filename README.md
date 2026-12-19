@@ -225,8 +225,8 @@ EMAIL_SERVICE=gmail
 EMAIL_USER=your_email_address
 EMAIL_PASS=your_email_app_password
 AI_API_KEY=your_ai_provider_api_key
-AI_MODEL=gpt-4o-mini
-AI_BASE_URL=https://api.openai.com/v1
+AI_MODEL=gemini-2.5-flash
+AI_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai
 ```
 
 | Variable | Description |
@@ -236,9 +236,9 @@ AI_BASE_URL=https://api.openai.com/v1
 | `EMAIL_SERVICE` | Nodemailer email service. The backend defaults to Gmail when this is not set. |
 | `EMAIL_USER` | Email account used to send OTP and application emails. |
 | `EMAIL_PASS` | Email account app password or configured email credential. |
-| `AI_API_KEY` | API key for the conversational AI provider. Required for AI chat and AI-authored reports. |
-| `AI_MODEL` | Model name supported by the configured provider. Defaults to `gpt-4o-mini`. |
-| `AI_BASE_URL` | OpenAI-compatible API base URL. Defaults to `https://api.openai.com/v1`. |
+| `AI_API_KEY` | Google Gemini API key. Required for AI chat and AI-authored reports; direct Gallery PDF downloads do not require it. |
+| `AI_MODEL` | Gemini model name. Suggested starting value: `gemini-2.5-flash`. Check current availability and free-tier limits in Google AI Studio. |
+| `AI_BASE_URL` | Gemini OpenAI-compatible endpoint: `https://generativelanguage.googleapis.com/v1beta/openai`. |
 
 Email credentials are required for the email OTP workflows. For Gmail, use an app password where applicable. AI credentials are required for the conversational assistant and report generation. Add these variables to both local `backend/.env` and your hosting provider's environment settings. Never commit `.env` or publish credentials.
 
@@ -299,7 +299,8 @@ Keep the admin credentials private. Do not put real passwords in source code, sc
 - Admins can upload, publish/hide, and delete photos for events belonging to their college.
 - Faculty can perform the same actions only for events assigned to them.
 - Students can view published photos for events available to their participation scope; they cannot upload, change, or delete gallery content.
-- Admins and assigned faculty generate PDF or Word event reports by asking their role-specific AI assistant. Reports are built from the selected event's database records; report downloads are not part of the photo gallery.
+- Admins and assigned faculty can download a professionally formatted, multi-page PDF event report directly from the Event Gallery. This report is generated from SQLite records and works independently of the AI provider.
+- Admins and assigned faculty can also ask the AI assistant to generate customised PDF or Word reports from the selected event's database records. The Gallery download is retained as a fallback if AI services are unavailable.
 - Gallery images use the configured `UPLOAD_DIR`. On Render, keep this on the persistent disk mount (`/var/data/uploads`) or replace local storage with a durable object-storage provider before scaling to multiple instances.
 
 ## API Overview
