@@ -428,6 +428,75 @@ app.get("/api/ai-reports/:reportId",auth(),(req,res)=>{
   res.send(report.buffer);
 });
 
+
+async function buildStandaloneEventReport(data){
+  const {event,phases,participants,metrics}=data;
+  return new Promise((resolve,reject)=>{
+    const doc=new PDFDocument({size:"A4",margin:48,bufferPages:true}),chunks=[];
+    doc.on("data",chunk=>chunks.push(chunk));doc.on("error",reject);
+    doc.on("end",()=>resolve(Buffer.concat(chunks)));
+    const ink="#17352f",muted="#64756f",teal="#16796b",pale="#edf5f2",line="#dce7e2";
+    const safe=v=>String(v===null||v===undefined||v===""?"Not provided":v);
+    const section=(label)=>{doc.moveDown(0.7);doc.font("Helvetica-Bold").fontSize(13).fillColor(teal).text(label.toUpperCase());doc.moveTo(48,doc.y+5).lineTo(547,doc.y+5).strokeColor(line).lineWidth(1).stroke();doc.moveDown(0.6);};
+    const field=(label,value)=>{doc.font("Helvetica-Bold").fontSize(9).fillColor(ink).text(label+": ",{continued:true});doc.font("Helvetica").fontSize(9).fillColor("#263b35").text(safe(value),{width:490});doc.moveDown(0.28);};
+    const card=(x,y,w,label,value)=>{doc.roundedRect(x,y,w,62,9).fill(pale);doc.font("Helvetica").fontSize(8).fillColor(muted).text(label.toUpperCase(),x+10,y+11,{width:w-20});doc.font("Helvetica-Bold").fontSize(20).fillColor(ink).text(String(value??0),x+10,y+29,{width:w-20});};
+    const title=String(event.title||"Campus Event").slice(0,160);
+    // Cover page
+    doc.rect(0,0,595,842).fill("#f5f8f7");
+    doc.rect(0,0,595,245).fill(ink);
+    doc.rect(48,58,54,5).fill("#55c5ad");
+    doc.font("Helvetica-Bold").fontSize(10).fillColor("#a9d9ce").text("NXTURE  /  CAMPUS EVENT OS",48,82,{characterSpacing:1.4});
+    doc.font("Helvetica-Bold").fontSize(30).fillColor("#ffffff").text("EVENT REPORT",48,160,{width:490});
+    doc.font("Helvetica").fontSize(13).fillColor("#dcebe6").text("Official event summary and participation record",48,205,{width:490});
+    doc.font("Helvetica-Bold").fontSize(24).fillColor(ink).text(title,48,310,{width:490});
+    doc.moveDown(0.6);
+    doc.font("Helvetica").fontSize(11).fillColor(muted).text([event.category,aiDate(event.date),event.venue].filter(Boolean).join("  •  "),{width:490});
+    doc.roundedRect(48,445,499,128,12).fill("#ffffff");
+    doc.font("Helvetica-Bold").fontSize(9).fillColor(teal).text("PREPARED FROM VERIFIED NXTURE RECORDS",68,468);
+    doc.font("Helvetica").fontSize(10).fillColor(ink).text("This report consolidates the event information, registrations, attendance, payment status, phases and certificate records available in the NXTURE database at the time of generation.",68,492,{width:455,lineGap:4});
+    doc.font("Helvetica").fontSize(9).fillColor(muted).text("Generated: "+new Date().toLocaleString("en-IN"),48,760);
+    // Event information page
+    doc.addPage();
+    doc.font("Helvetica-Bold").fontSize(20).fillColor(ink).text("Event overview",{width:490});
+    doc.font("Helvetica").fontSize(9).fillColor(muted).text("Event information and operational details",{width:490});
+    section("Event details");
+    [["Organizer / College",event.college],["Event category",event.category],["Date",aiDate(event.date)],["Time",event.time],["Venue",event.venue],["Coordinator",event.responsibleFacultyName],["Event status",event.status],["Participation scope",event.participationType],["Registration fee",Number(event.isPaid)?"INR "+event.registrationFee:"Free"],["Eligibility",event.eligibility],["Objectives",event.objectives],["Description",event.description],["Rules and guidelines",event.rules],["Prizes",event.prizes],["Certificate details",event.certificateDetails],["Participation details",event.participationDetails]].forEach(([k,v])=>field(k,v));
+    // Metrics and phases
+    doc.addPage();doc.font("Helvetica-Bold").fontSize(20).fillColor(ink).text("Participation & outcomes");
+    doc.font("Helvetica").fontSize(9).fillColor(muted).text("Database-backed event statistics");
+    const y=doc.y+22,w=116;card(48,y,w,"Registrations",metrics.registrations);card(176,y,w,"Attendance",metrics.attendance);card(304,y,w,"Certificates",metrics.certificates);card(432,y,w,"Gallery photos",metrics.galleryPhotos);
+    doc.y=y+86;section("Payment summary");
+    field("Verified payments",metrics.verifiedPayments);field("Pending payments",metrics.pendingPayments);field("Rejected payments",metrics.rejectedPayments);
+    section("Event phases and results");
+    if(phases.length)phases.forEach(p=>{field("Phase "+p.phaseNumber+" — "+p.phaseName,[p.status,p.description,p.resultPublished?("Result: "+(p.resultTitle||"Published")+" "+(p.resultDetails||"")):""].filter(Boolean).join(" | "));});
+    else doc.font("Helvetica").fontSize(9).fillColor(muted).text("No event phases have been recorded.");
+    // Participant register
+    doc.addPage();doc.font("Helvetica-Bold").fontSize(20).fillColor(ink).text("Participant register");
+    doc.font("Helvetica").fontSize(9).fillColor(muted).text(participants.length+" registration record(s) included");
+    doc.moveDown(1);
+    const columns=[["Student",145],["Student ID",72],["Department",78],["Year",34],["Payment",62],["Attendance",68],["Certificate",65]];
+    const drawHeader=()=>{let x=48;const yy=doc.y;doc.rect(48,yy,499,24).fill(ink);columns.forEach(([label,width])=>{doc.font("Helvetica-Bold").fontSize(7).fillColor("#ffffff").text(label,x+4,yy+8,{width:width-7,ellipsis:true});x+=width;});doc.y=yy+29;};
+    drawHeader();
+    participants.forEach((p,index)=>{if(doc.y>760){doc.addPage();doc.font("Helvetica-Bold").fontSize(14).fillColor(ink).text("Participant register (continued)");doc.moveDown(.6);drawHeader();}const vals=[p.studentName,p.studentId,p.department,p.year,p.paymentStatus,p.attendanceStatus,p.certificateStatus];let x=48;const yy=doc.y;const rowHeight=30;if(index%2===0)doc.rect(48,yy-3,499,rowHeight).fill("#f1f6f4");vals.forEach((v,i)=>{doc.font("Helvetica").fontSize(7).fillColor(ink).text(safe(v),x+4,yy+5,{width:columns[i][1]-7,height:20,ellipsis:true});x+=columns[i][1];});doc.y=yy+rowHeight;});
+    if(!participants.length)doc.font("Helvetica").fontSize(9).fillColor(muted).text("No participant registrations are currently recorded.");
+    // Consistent footer on every page
+    const range=doc.bufferedPageRange();
+    for(let i=0;i<range.count;i++){doc.switchToPage(range.start+i);if(i>0){doc.save();doc.moveTo(48,35).lineTo(547,35).strokeColor(line).stroke();doc.font("Helvetica").fontSize(7).fillColor(muted).text("NXTURE EVENT REPORT  •  "+title,48,22,{width:499});doc.restore();}doc.save();doc.moveTo(48,802).lineTo(547,802).strokeColor(line).stroke();doc.font("Helvetica").fontSize(8).fillColor(muted).text("Confidential event record  |  Generated "+new Date().toLocaleDateString("en-IN"),48,812,{width:400});doc.text("Page "+(i+1)+" of "+range.count,460,812,{width:87,align:"right"});doc.restore();}
+    doc.end();
+  });
+}
+app.get("/api/reports/events/:eventId.pdf",auth(),async(req,res)=>{
+  try{
+    if(!["admin","faculty"].includes(req.user.role))return res.status(403).json({message:"Only administrators and assigned faculty can download event reports."});
+    const event=await get("SELECT id,college,responsible_faculty_id FROM events WHERE id=?",[Number(req.params.eventId)]);
+    if(!event)return res.status(404).json({message:"Event not found."});
+    if(!canManageEvent(req.user,event))return res.status(403).json({message:"You can only download reports for events within your access."});
+    const data=await getEventReportData(event.id);if(!data)return res.status(404).json({message:"Event report data not found."});
+    const buffer=await buildStandaloneEventReport(data),safe=String(data.event.title||"event").replace(/[^a-z0-9]+/gi,"-").replace(/^-|-$/g,"").slice(0,70)||"event";
+    res.setHeader("Content-Type","application/pdf");res.setHeader("Content-Disposition",'attachment; filename="NXTURE-'+safe+'-Event-Report.pdf"');res.setHeader("Content-Length",buffer.length);res.send(buffer);
+  }catch(error){console.error("Standalone event report error:",error);res.status(500).json({message:"Unable to generate the event report."});}
+});
+
 function canManageEvent(user,event){
   if(!user||!event)return false;
   if(user.role==="admin")return String(user.college||"").toLowerCase()===String(event.college||"").toLowerCase();
