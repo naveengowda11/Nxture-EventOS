@@ -13,14 +13,17 @@ require("dotenv").config();
 
 const app = express();
 const PORT = process.env.PORT || 5000;
-const JWT_SECRET = process.env.JWT_SECRET || "change-this-secret-before-deployment";
+const JWT_SECRET = process.env.JWT_SECRET || (process.env.NODE_ENV === "production" ? null : "change-this-secret-before-deployment");
+if (!JWT_SECRET) throw new Error("JWT_SECRET must be configured in production.");
 const frontendRoot = path.resolve(__dirname, "..");
-const uploadRoot = path.join(frontendRoot, "uploads");
+const uploadRoot = process.env.UPLOAD_DIR || path.join(frontendRoot, "uploads");
 const eventUploadDir = path.join(uploadRoot, "events");
 const paymentUploadDir = path.join(uploadRoot, "payments");
 const certificateDir = path.join(uploadRoot, "certificates");
 [eventUploadDir, paymentUploadDir, certificateDir].forEach(dir => fs.mkdirSync(dir, { recursive: true }));
-const db = new sqlite3.Database(path.join(__dirname, "nxture.db"));
+const databasePath = process.env.DB_PATH || path.join(__dirname, "nxture.db");
+fs.mkdirSync(path.dirname(databasePath), { recursive: true });
+const db = new sqlite3.Database(databasePath);
 const COLLEGE_NAME = "ATME College of Engineering";
 const OTP_MINUTES = 5;
 
@@ -477,7 +480,7 @@ async function handleAiAssistant(req, res) {
 app.post('/api/ai-assistant', auth(), handleAiAssistant);
 app.post('/api/student/ai-assistant', auth('student'), handleAiAssistant);
 
-app.get("/api/health",(req,res)=>res.json({status:"ok",database:"sqlite",otpAuth:true}));
+app.get("/api/health",(req,res)=>res.json({status:"ok",database:"sqlite",otpAuth:true,storage:process.env.UPLOAD_DIR ? "configured" : "local"}));
 app.get("/",(req,res)=>res.sendFile(path.join(frontendRoot,"index.html")));
 
-initDatabase().then(()=>app.listen(PORT,()=>console.log(`NXTURE server running at http://localhost:${PORT}`))).catch(e=>{console.error("Database initialization failed:",e);process.exit(1);});
+initDatabase().then(()=>app.listen(PORT,"0.0.0.0",()=>console.log(`NXTURE server running on port ${PORT}`))).catch(e=>{console.error("Database initialization failed:",e);process.exit(1);});
