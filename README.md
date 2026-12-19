@@ -106,7 +106,8 @@ Protected backend routes use authentication and role checks to restrict access t
 | Email | Nodemailer |
 | File uploads | Multer |
 | QR code generation | qrcode |
-| PDF generation | PDFKit |
+| Reports | PDFKit, docx |
+| Conversational AI | OpenAI-compatible Chat Completions API |
 
 The Express server serves both the frontend files and backend API. The current frontend does not require a separate framework build step.
 
