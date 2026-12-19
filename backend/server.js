@@ -335,7 +335,7 @@ function aiFindEvent(query,events,contextEventId){
   return contextEventId?events.find(e=>Number(e.id)===Number(contextEventId))||null:null;
 }
 const aiReportFiles=new Map();
-function aiSafeHistory(history){return Array.isArray(history)?history.slice(-12).filter(m=>m&&["user","assistant"].includes(m.role)&&typeof m.content==="string").map(m=>({role:m.role,content:m.content.slice(0,1600)})):[];}
+function aiSafeHistory(history){return Array.isArray(history)?history.slice(-24).filter(m=>m&&["user","assistant"].includes(m.role)&&typeof m.content==="string").map(m=>({role:m.role,content:m.content.slice(0,1600)})):[];}
 function aiDate(value){if(!value)return "Not provided";const d=new Date(value);return Number.isNaN(d.getTime())?String(value):d.toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"});}
 async function callNxtureAI(query,history,role,events,selectedEvent,eventDetails,studentRegistrations){
   if(!process.env.AI_API_KEY){const e=new Error("Conversational AI is not configured. Add AI_API_KEY and AI_MODEL to backend/.env and your hosting environment, then restart the server.");e.status=503;throw e;}
