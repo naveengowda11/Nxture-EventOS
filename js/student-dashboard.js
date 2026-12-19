@@ -330,7 +330,7 @@ function initAiAssistant(){
  form.addEventListener('submit',async e=>{
   e.preventDefault();const query=input.value.trim();if(!query)return;
   addMessage(query,'user');input.value='';input.disabled=true;form.querySelector('button').disabled=true;
-  const thinking=addMessage('Thinking through your NXTURE data...','bot'),priorHistory=history.slice(-12);
+  const thinking=addMessage('Thinking through your NXTURE data...','bot'),priorHistory=history.slice(-24);
   try{
    const response=await fetch('/api/student/ai-assistant',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+localStorage.getItem('nxture_token')},body:JSON.stringify({query,contextEventId,history:priorHistory})});
    const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.message||'Unable to answer right now.');
