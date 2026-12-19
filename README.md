@@ -225,7 +225,7 @@ EMAIL_SERVICE=gmail
 EMAIL_USER=your_email_address
 EMAIL_PASS=your_email_app_password
 AI_API_KEY=your_ai_provider_api_key
-AI_MODEL=gemini-2.5-flash
+AI_MODEL=gemini-3.8-flash
 AI_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai
 ```
 
@@ -237,7 +237,7 @@ AI_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai
 | `EMAIL_USER` | Email account used to send OTP and application emails. |
 | `EMAIL_PASS` | Email account app password or configured email credential. |
 | `AI_API_KEY` | Google Gemini API key. Required for AI chat and AI-authored reports; direct Gallery PDF downloads do not require it. |
-| `AI_MODEL` | Gemini model name. Suggested starting value: `gemini-2.5-flash`. Check current availability and free-tier limits in Google AI Studio. |
+| `AI_MODEL` | Gemini model name. Suggested starting value: `gemini-3.8-flash`. Confirm availability and free-tier limits in Google AI Studio. |
 | `AI_BASE_URL` | Gemini OpenAI-compatible endpoint: `https://generativelanguage.googleapis.com/v1beta/openai`. |
 
 Email credentials are required for the email OTP workflows. For Gmail, use an app password where applicable. AI credentials are required for the conversational assistant and report generation. Add these variables to both local `backend/.env` and your hosting provider's environment settings. Never commit `.env` or publish credentials.
