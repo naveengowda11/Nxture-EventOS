@@ -852,3 +852,18 @@ body #ai-assistant-panel .ai-panel-head{padding:12px 14px}
 body #ai-assistant-panel .ai-messages{padding:12px}
 body #ai-assistant-panel .ai-form{padding:9px}
 @media(max-width:560px){body #ai-assistant-panel{right:15px !important;bottom:82px !important;width:calc(100vw - 30px) !important;height:390px !important;max-height:calc(100vh - 100px) !important}}
+.student-recommendations{margin-bottom:20px}.feedback-form{display:grid;gap:10px;max-width:650px}.feedback-form label{font-size:12px;font-weight:700;color:var(--text)}.feedback-form select,.feedback-form textarea{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--text);font:inherit}.feedback-form button{justify-self:start;margin-top:4px}.feedback-form #feedback-status{font-size:12px;color:var(--teal-dark);min-height:18px}
+
+
+/* Student feedback and certificates stay inside the dashboard content grid. */
+.student-feedback-panel, #student-certificates-panel { width:100%; margin-top:22px; scroll-margin-top:24px; }
+.student-feedback-panel .panel-heading p { margin-top:6px; color:var(--muted); font-size:13px; line-height:1.5; }
+.feedback-form { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; max-width:720px; }
+.feedback-form label { font-size:12px; font-weight:700; color:var(--text); }
+.feedback-form select, .feedback-form textarea { width:100%; padding:12px 14px; border:1px solid var(--line); border-radius:10px; background:#fff; color:var(--text); font:inherit; }
+.feedback-form textarea { resize:vertical; min-height:110px; line-height:1.5; }
+.feedback-form select:focus, .feedback-form textarea:focus { outline:3px solid rgba(18,175,167,.14); border-color:var(--teal); }
+.feedback-form button { justify-self:start; margin-top:4px; }
+.feedback-form button:disabled { opacity:.65; cursor:wait; }
+.feedback-form #feedback-status { min-height:18px; font-size:12px; color:var(--teal-dark); }
+@media(max-width:620px) { .student-feedback-panel, #student-certificates-panel { margin-top:16px; } .feedback-form button { width:100%; } }
