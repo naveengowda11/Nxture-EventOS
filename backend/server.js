@@ -176,7 +176,7 @@ async function initDatabase() {
   await run(`CREATE TABLE IF NOT EXISTS event_phases(id INTEGER PRIMARY KEY AUTOINCREMENT,event_id INTEGER NOT NULL,phase_number INTEGER NOT NULL,phase_name TEXT NOT NULL,description TEXT,start_date TEXT,end_date TEXT,status TEXT NOT NULL DEFAULT 'upcoming',result_published INTEGER NOT NULL DEFAULT 0,result_title TEXT,result_details TEXT,result_url TEXT,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,UNIQUE(event_id,phase_number),FOREIGN KEY(event_id) REFERENCES events(id) ON DELETE CASCADE)`);
   await run("UPDATE users SET college=? WHERE college IS NULL OR TRIM(college)=''", [COLLEGE_NAME]);
   await run("INSERT OR IGNORE INTO colleges(name,verified) SELECT DISTINCT college,1 FROM users WHERE college IS NOT NULL AND TRIM(college)<>?", [COLLEGE_NAME]);
-  await run("UPDATE events SET participation_type=COALESCE(NULLIF(participation_type,''),'college') WHERE participation_type IS NULL OR TRIM(participation_type)=''");
+  await run("UPDATE events SET participation_type=COALESCE(NULLIF(participation_type,''),'college') WHERE participation_type IS NULL OR TRIM(participation_type)=''");  await run("CREATE TABLE IF NOT EXISTS event_gallery(id INTEGER PRIMARY KEY AUTOINCREMENT,event_id INTEGER NOT NULL,uploaded_by INTEGER NOT NULL,image_url TEXT NOT NULL,caption TEXT NOT NULL DEFAULT '',is_published INTEGER NOT NULL DEFAULT 1,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,FOREIGN KEY(event_id) REFERENCES events(id) ON DELETE CASCADE,FOREIGN KEY(uploaded_by) REFERENCES users(id))");
 }
 
 // ---------------- AUTH ----------------
@@ -479,6 +479,106 @@ async function handleAiAssistant(req, res) {
 
 app.post('/api/ai-assistant', auth(), handleAiAssistant);
 app.post('/api/student/ai-assistant', auth('student'), handleAiAssistant);
+
+
+function canManageEvent(user,event){
+  if(!user||!event)return false;
+  if(user.role==="admin")return String(user.college||"").toLowerCase()===String(event.college||"").toLowerCase();
+  if(user.role==="faculty")return Number(event.responsible_faculty_id)===Number(user.id);
+  return false;
+}
+app.get("/api/events/:eventId/gallery",auth(),async(req,res)=>{
+  try{
+    const event=await get("SELECT id,college,status,responsible_faculty_id FROM events WHERE id=?",[Number(req.params.eventId)]);
+    if(!event)return res.status(404).json({message:"Event not found."});
+    if(req.user.role==="student"){
+      if(!["published","live","completed"].includes(String(event.status||"published"))||String(event.college).toLowerCase()!==String(req.user.college).toLowerCase())return res.status(404).json({message:"Gallery not available."});
+      const photos=await all("SELECT id,image_url AS imageUrl,caption,created_at AS createdAt FROM event_gallery WHERE event_id=? AND is_published=1 ORDER BY created_at DESC",[event.id]);
+      return res.json({photos});
+    }
+    if(!canManageEvent(req.user,event))return res.status(403).json({message:"You can only view galleries for events within your access."});
+    const photos=await all("SELECT id,image_url AS imageUrl,caption,is_published AS isPublished,created_at AS createdAt FROM event_gallery WHERE event_id=? ORDER BY created_at DESC",[event.id]);
+    res.json({photos});
+  }catch(e){console.error(e);res.status(500).json({message:"Unable to load event gallery."});}
+});
+app.post("/api/events/:eventId/gallery",auth(),upload.single("photo"),async(req,res)=>{
+  try{
+    const event=await get("SELECT id,college,responsible_faculty_id FROM events WHERE id=?",[Number(req.params.eventId)]);
+    if(!event||!canManageEvent(req.user,event)){if(req.file)fs.unlink(req.file.path,()=>{});return res.status(event?403:404).json({message:event?"You can only add photos to events within your access.":"Event not found."});}
+    if(!req.file)return res.status(400).json({message:"Choose a JPG, PNG or WEBP image."});
+    const caption=String(req.body.caption||"").trim().slice(0,240);
+    const result=await run("INSERT INTO event_gallery(event_id,uploaded_by,image_url,caption,is_published) VALUES(?,?,?,?,1)",[event.id,req.user.id,"/uploads/events/"+req.file.filename,caption]);
+    const photo=await get("SELECT id,image_url AS imageUrl,caption,is_published AS isPublished,created_at AS createdAt FROM event_gallery WHERE id=?",[result.id]);
+    res.status(201).json({message:"Photo added to event gallery.",photo});
+  }catch(e){if(req.file)fs.unlink(req.file.path,()=>{});console.error(e);res.status(500).json({message:"Unable to upload photo."});}
+});
+app.patch("/api/events/:eventId/gallery/:photoId",auth(),async(req,res)=>{
+  try{
+    const event=await get("SELECT id,college,responsible_faculty_id FROM events WHERE id=?",[Number(req.params.eventId)]);
+    if(!event||!canManageEvent(req.user,event))return res.status(event?403:404).json({message:"Event not found or access denied."});
+    const photo=await get("SELECT id FROM event_gallery WHERE id=? AND event_id=?",[Number(req.params.photoId),event.id]);
+    if(!photo)return res.status(404).json({message:"Photo not found."});
+    const published=req.body.isPublished===true||req.body.isPublished===1||req.body.isPublished==="true"?1:0;
+    await run("UPDATE event_gallery SET is_published=? WHERE id=?",[published,photo.id]);
+    res.json({message:published?"Photo published.":"Photo hidden from students."});
+  }catch(e){console.error(e);res.status(500).json({message:"Unable to update photo visibility."});}
+});
+app.delete("/api/events/:eventId/gallery/:photoId",auth(),async(req,res)=>{
+  try{
+    const event=await get("SELECT id,college,responsible_faculty_id FROM events WHERE id=?",[Number(req.params.eventId)]);
+    if(!event||!canManageEvent(req.user,event))return res.status(event?403:404).json({message:"Event not found or access denied."});
+    const photo=await get("SELECT id,image_url AS imageUrl FROM event_gallery WHERE id=? AND event_id=?",[Number(req.params.photoId),event.id]);
+    if(!photo)return res.status(404).json({message:"Photo not found."});
+    await run("DELETE FROM event_gallery WHERE id=?",[photo.id]);
+    const diskPath=path.resolve(uploadRoot,String(photo.imageUrl||"").replace(/^\/uploads\//,""));
+    if(diskPath.startsWith(path.resolve(uploadRoot)+path.sep))fs.unlink(diskPath,()=>{});
+    res.json({message:"Photo removed from the event gallery."});
+  }catch(e){console.error(e);res.status(500).json({message:"Unable to delete photo."});}
+});
+app.get("/api/reports/events/:eventId.pdf",auth(),async(req,res)=>{
+  try{
+    if(!["admin","faculty"].includes(req.user.role))return res.status(403).json({message:"Only admins and assigned faculty can generate reports."});
+    const event=await get("SELECT * FROM events WHERE id=?",[Number(req.params.eventId)]);
+    if(!event)return res.status(404).json({message:"Event not found."});
+    if(!canManageEvent(req.user,event))return res.status(403).json({message:"You can only generate reports for events within your access."});
+    const results=await Promise.all([
+      get("SELECT COUNT(*) AS registrations,(SELECT COUNT(*) FROM attendance WHERE event_id=?) AS attendance,(SELECT COUNT(*) FROM certificates WHERE event_id=?) AS certificates FROM registrations WHERE event_id=?",[event.id,event.id,event.id]),
+      all("SELECT COALESCE(NULLIF(u.department,''),'Not provided') AS department,COUNT(*) AS total FROM registrations r JOIN users u ON u.id=r.student_id WHERE r.event_id=? GROUP BY department ORDER BY total DESC LIMIT 12",[event.id]),
+      get("SELECT COUNT(*) AS total,ROUND(AVG(rating),1) AS average FROM student_feedback WHERE college=?",[event.college]),
+      all("SELECT image_url AS imageUrl,caption FROM event_gallery WHERE event_id=? AND is_published=1 ORDER BY created_at DESC LIMIT 5",[event.id]),
+      all("SELECT phase_number AS phaseNumber,phase_name AS phaseName,status,result_published AS resultPublished,result_title AS resultTitle FROM event_phases WHERE event_id=? ORDER BY phase_number",[event.id])
+    ]);
+    const counts=results[0],departments=results[1],feedback=results[2],photos=results[3],phases=results[4];
+    const coordinator=event.responsible_faculty_id?await get("SELECT first_name||' '||last_name AS name FROM users WHERE id=?",[event.responsible_faculty_id]):null;
+    const doc=new PDFDocument({size:"A4",margin:42,bufferPages:true});
+    const safeName=String(event.title||"Event").replace(/[^a-z0-9]+/gi,"-").replace(/^-|-$/g,"").slice(0,50);
+    res.setHeader("Content-Type","application/pdf");res.setHeader("Content-Disposition",'attachment; filename="NXTURE-'+safeName+'-Report.pdf"');
+    doc.pipe(res);
+    const line=(label,value)=>{doc.font("Helvetica-Bold").fontSize(9).fillColor("#28443f").text(label,{continued:true});doc.font("Helvetica").fillColor("#263238").text("  "+(value===null||value===undefined||String(value).trim()===""?"Not provided":String(value)),{paragraphGap:3});};
+    doc.font("Helvetica-Bold").fontSize(21).fillColor("#123d36").text("NXTURE | EVENT REPORT");
+    doc.moveDown(.3);doc.font("Helvetica").fontSize(9).fillColor("#71817d").text("Generated from recorded event data • "+new Date().toLocaleString("en-IN"));
+    doc.moveDown(.8);doc.font("Helvetica-Bold").fontSize(16).fillColor("#172b28").text(event.title||"Event");doc.moveDown(.4);
+    line("Category",event.category);line("Organizer",event.college);line("Date",event.date);line("Time",event.time);line("Venue",event.venue);line("Coordinator",coordinator&&coordinator.name);line("Objectives",event.objectives);line("Description",event.description);line("Eligibility",event.eligibility);line("Rules",event.rules);line("Prize details",event.prizes);line("Certificate details",event.certificate_details);
+    doc.moveDown(.6);doc.font("Helvetica-Bold").fontSize(12).fillColor("#123d36").text("Participation & outcomes");doc.moveDown(.2);
+    line("Registrations",counts.registrations);line("Attendance records",counts.attendance);line("Certificates issued",counts.certificates);
+    doc.moveDown(.4);doc.font("Helvetica-Bold").fontSize(10).fillColor("#123d36").text("Department participation");doc.moveDown(.15);doc.font("Helvetica").fontSize(9).fillColor("#263238");
+    if(departments.length)departments.forEach(d=>doc.text(d.department+": "+d.total));else doc.text("No department registration data recorded.");
+    doc.moveDown(.35);doc.font("Helvetica-Bold").fontSize(10).fillColor("#123d36").text("Activities / phases");doc.moveDown(.15);doc.font("Helvetica").fontSize(9).fillColor("#263238");
+    if(phases.length)phases.forEach(p=>doc.text("Phase "+p.phaseNumber+": "+p.phaseName+" — "+p.status+(p.resultPublished?" | "+(p.resultTitle||"Result published"):"")));else doc.text("No event phases recorded.");
+    doc.moveDown(.35);doc.font("Helvetica-Bold").fontSize(10).fillColor("#123d36").text("College feedback snapshot");doc.moveDown(.15);doc.font("Helvetica").fontSize(9).fillColor("#263238").text("Recorded feedback entries: "+(feedback.total||0)+" | Average rating: "+(feedback.average===null?"Not available":feedback.average)+" / 5");
+    doc.moveDown(.35);doc.font("Helvetica-Bold").fontSize(10).fillColor("#123d36").text("Published event gallery");doc.moveDown(.2);
+    if(!photos.length)doc.font("Helvetica").fontSize(9).fillColor("#263238").text("No published event photos available.");
+    for(const photo of photos){
+      const relative=String(photo.imageUrl||"").replace(/^\/uploads\//,"");
+      const photoPath=path.resolve(uploadRoot,relative);
+      if(photoPath.startsWith(path.resolve(uploadRoot)+path.sep)&&fs.existsSync(photoPath)){
+        if(doc.y>610)doc.addPage();
+        try{doc.image(photoPath,{fit:[220,120]});doc.moveDown(.15);doc.font("Helvetica").fontSize(8).fillColor("#4d625c").text(photo.caption||"No caption provided",{width:250});doc.moveDown(.3);}catch{}
+      }
+    }
+    doc.end();
+  }catch(e){console.error(e);if(!res.headersSent)res.status(500).json({message:"Unable to generate the event report."});else res.destroy(e);}
+});
 
 app.get("/api/health",(req,res)=>res.json({status:"ok",database:"sqlite",otpAuth:true,storage:process.env.UPLOAD_DIR ? "configured" : "local"}));
 app.get("/",(req,res)=>res.sendFile(path.join(frontendRoot,"index.html")));
