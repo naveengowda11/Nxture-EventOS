@@ -407,6 +407,11 @@ async function handleAiAssistant(req, res) {
     }
 
     const q = query.toLowerCase();
+    if ((role === 'admin' || role === 'faculty') && /generate|create|download|export/.test(q) && /report|pdf/.test(q)) {
+      const reportEvent = aiFindEvent(query, events);
+      if (!reportEvent) return res.json({answer:'I could not identify the event. Include its event title, for example: Generate a report for CodeStorm 2026.',grounded:false});
+      return res.json({answer:'I found '+reportEvent.title+'. The report is ready to generate using the recorded event data.',grounded:true,eventId:reportEvent.id,eventTitle:reportEvent.title,reportUrl:'/api/reports/events/'+reportEvent.id+'.pdf'});
+    }
 
     if (/^(what|which|show|list|display)?\s*(are there|is there|me)?\s*(the )?(available |upcoming |current )?events\b/.test(q) || /\b(upcoming events|available events|list events|show events)\b/.test(q)) {
       const upcoming = events.filter(e => ['published','live'].includes(String(e.status || 'published'))).slice(0, 10);
