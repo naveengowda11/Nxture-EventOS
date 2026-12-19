@@ -470,7 +470,7 @@ document.getElementById("faculty-form").addEventListener("submit", async (event)
   if (!valid) return;
   if (!/^[^\s@]+@atme\.edu\.in$/i.test(fields.email.value.trim())) {
     fields.email.classList.add("invalid");
-    document.getElementById("faculty-email-error").textContent = "Use the official faculty email ending with @atme.edu.in.";
+    document.getElementById("faculty-email-error").textContent = "Use the registered faculty email address.";
     return;
   }
   if (fields.password.value.length < 8) {
