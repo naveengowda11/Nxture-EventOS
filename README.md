@@ -313,6 +313,36 @@ For request payloads, validation rules, and authorization requirements, refer to
 - **Uploads:** The backend creates upload directories at runtime. A deployment environment must allow file writes and preserve uploaded files.
 - **Production deployment:** Before public production use, configure a strong JWT secret, enable HTTPS, protect email credentials, review upload validation and rate limiting, and establish database/file backups.
 
+
+## Render Deployment (Initial Hosting)
+
+The repository includes a Render Blueprint in `render.yaml`.
+
+1. Push this branch to GitHub and open Render Dashboard.
+2. Choose **New → Blueprint**, connect this repository, and select the `feature/ai-gallery-reports` branch while reviewing the changes.
+3. Render reads `render.yaml` and provisions the Node web service with the backend working directory.
+4. The blueprint configures:
+   - `NODE_ENV=production`
+   - a generated `JWT_SECRET`
+   - SQLite database path `/var/data/nxture.db`
+   - upload directory `/var/data/uploads`
+   - a 1 GB persistent disk mounted at `/var/data`
+   - `/api/health` as the health-check endpoint
+5. After deployment, verify the service health endpoint and test student, faculty, and admin sign-in before sharing the URL.
+
+**Important:** Render's free web services have ephemeral filesystems and cannot attach persistent disks. This blueprint uses the Starter web-service plan because the current application uses SQLite and local upload storage. The persistent disk is billed separately. Do not downgrade to a free instance while relying on local SQLite/uploads, or data can be lost on restart, spin-down, or deploy.
+
+### Custom domain (later)
+
+When the Render URL is working:
+
+1. Open the Render web service → **Settings → Custom Domains**.
+2. Add the domain you purchased (for example, the root domain and/or `www` hostname).
+3. Copy the DNS records Render displays into your domain registrar's DNS settings.
+4. Wait for DNS propagation, then verify the domain in Render. Render provisions and renews TLS certificates and redirects HTTP to HTTPS.
+
+Keep the Render `onrender.com` address active as a fallback. Do not hardcode the future custom domain into API calls; use same-origin relative API paths wherever possible.
+
 ## Contributors
 
 ### Naveen Kumar B
