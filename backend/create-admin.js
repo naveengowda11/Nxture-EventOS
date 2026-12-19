@@ -1,9 +1,11 @@
 const readline = require("readline");
+const path = require("path");
 const bcrypt = require("bcryptjs");
 const sqlite3 = require("sqlite3").verbose();
 require("dotenv").config();
 
-const db = new sqlite3.Database("./nxture.db");
+const dbPath = process.env.DB_PATH || path.join(__dirname, "nxture.db");
+const db = new sqlite3.Database(dbPath);
 
 function ask(question) {
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
