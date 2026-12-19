@@ -474,7 +474,7 @@ async function buildStandaloneEventReport(data){
     doc.addPage();doc.font("Helvetica-Bold").fontSize(20).fillColor(ink).text("Participant register");
     doc.font("Helvetica").fontSize(9).fillColor(muted).text(participants.length+" registration record(s) included");
     doc.moveDown(1);
-    const columns=[["Student",145],["Student ID",72],["Department",78],["Year",34],["Payment",62],["Attendance",68],["Certificate",65]];
+    const columns=[["Student",130],["Student ID",70],["Department",75],["Year",30],["Payment",62],["Attendance",65],["Certificate",67]];
     const drawHeader=()=>{let x=48;const yy=doc.y;doc.rect(48,yy,499,24).fill(ink);columns.forEach(([label,width])=>{doc.font("Helvetica-Bold").fontSize(7).fillColor("#ffffff").text(label,x+4,yy+8,{width:width-7,ellipsis:true});x+=width;});doc.y=yy+29;};
     drawHeader();
     participants.forEach((p,index)=>{if(doc.y>760){doc.addPage();doc.font("Helvetica-Bold").fontSize(14).fillColor(ink).text("Participant register (continued)");doc.moveDown(.6);drawHeader();}const vals=[p.studentName,p.studentId,p.department,p.year,p.paymentStatus,p.attendanceStatus,p.certificateStatus];let x=48;const yy=doc.y;const rowHeight=30;if(index%2===0)doc.rect(48,yy-3,499,rowHeight).fill("#f1f6f4");vals.forEach((v,i)=>{doc.font("Helvetica").fontSize(7).fillColor(ink).text(safe(v),x+4,yy+5,{width:columns[i][1]-7,height:20,ellipsis:true});x+=columns[i][1];});doc.y=yy+rowHeight;});
