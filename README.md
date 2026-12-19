@@ -337,10 +337,10 @@ For request payloads, validation rules, and authorization requirements, refer to
 
 ## Render Deployment (Initial Hosting)
 
-The repository includes a Render Blueprint in `render.yaml`.
+The repository includes a Render Blueprint in `render.yaml`. Since the deployment changes have been merged, use the `main` branch for the production deployment.
 
-1. Push this branch to GitHub and open Render Dashboard.
-2. Choose **New → Blueprint**, connect this repository, and select the `feature/ai-gallery-reports` branch while reviewing the changes.
+1. Ensure the latest deployment-ready code is merged into the repository's `main` branch.
+2. Open the Render Dashboard and choose **New → Blueprint**. Connect `naveengowda11/Nxture-EventOS` and select `main` as the branch.
 3. Render reads `render.yaml` and provisions the Node web service with the backend working directory.
 4. The blueprint configures:
    - `NODE_ENV=production`
