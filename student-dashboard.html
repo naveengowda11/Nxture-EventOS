@@ -42,6 +42,7 @@
           <span class="nav-icon">○</span>
           <span>My Profile</span>
         </a>
+        <a class="nav-item" href="#student-feedback-panel"><span class="nav-icon">✉</span><span>Feedback</span></a>
       </nav>
 
       <div class="sidebar-bottom">
@@ -125,12 +126,14 @@
           <article class="stat-card">
             <div class="stat-icon green">◇</div>
             <div>
-              <span>Certificates</span>
+              <span>Total Certificates Earned</span>
               <strong id="certificate-count">0</strong>
               <small>No certificates available</small>
             </div>
           </article>
         </section>
+
+        <section class="panel student-recommendations" id="recommendations-panel"><div class="panel-heading"><div><span class="section-label">DISCOVER MORE</span><h3>Recommended for you</h3><p>Suggestions based on the event categories available on your campus.</p></div></div><div class="ai-empty"><div class="ai-empty-icon">✦</div><strong>Explore events that match your interests.</strong><p>Browse upcoming campus events and use the category filters to find your next opportunity.</p></div></section>
 
         <section class="content-grid">
           <div class="main-column">
@@ -183,22 +186,6 @@
           </div>
 
           <aside class="side-column">
-            <section class="panel ai-panel">
-              <div class="ai-heading">
-                <div class="ai-symbol">✦</div>
-                <div>
-                  <span class="section-label">AI ASSISTANT</span>
-                  <h3>Recommended for you</h3>
-                </div>
-              </div>
-
-              <div class="ai-empty">
-                <div class="ai-empty-icon">✦</div>
-                <strong>Recommendations will appear here.</strong>
-                <p>NXTURE will use your event activity and interests to suggest relevant events.</p>
-              </div>
-            </section>
-
             <section class="panel profile-panel" id="profile">
               <div class="panel-heading compact">
                 <div>
@@ -224,14 +211,42 @@
             </section>
           </aside>
         </section>
+
+
+        <section class="panel student-feedback-panel" id="student-feedback-panel">
+          <div class="panel-heading">
+            <div>
+              <span class="section-label">YOUR VOICE</span>
+              <h3>Share feedback</h3>
+              <p>Tell the college admin how we can improve NXTURE.</p>
+            </div>
+          </div>
+          <form id="student-feedback-form" class="feedback-form">
+            <label for="feedback-rating">Your rating</label>
+            <select id="feedback-rating" required>
+              <option value="">Select rating</option>
+              <option value="5">5 – Excellent</option>
+              <option value="4">4 – Good</option>
+              <option value="3">3 – Average</option>
+              <option value="2">2 – Needs improvement</option>
+              <option value="1">1 – Poor</option>
+            </select>
+            <label for="feedback-message">Feedback</label>
+            <textarea id="feedback-message" rows="4" minlength="5" maxlength="1500" required placeholder="Share your experience or suggestion..."></textarea>
+            <button class="primary-button" type="submit">Send feedback</button>
+            <p id="feedback-status" role="status" aria-live="polite"></p>
+          </form>
+        </section>
+
+        <section class="panel" id="student-certificates-panel">
+          <div class="panel-heading"><div><span class="section-label">CERTIFICATES</span><h3>My Certificates</h3></div></div>
+          <div id="student-certificates-list" class="registration-list">
+            <div class="empty-state"><div class="empty-state-icon">◇</div><h4>No certificates yet</h4><p>Certificates issued after attendance will appear here.</p></div>
+          </div>
+        </section>
       </div>
     </main>
   </div>
-
-  <section class="panel" id="student-certificates-panel" style="margin-top:22px">
-    <div class="panel-heading"><div><span class="section-label">CERTIFICATES</span><h3>My Certificates</h3></div></div>
-    <div id="student-certificates-list" class="registration-list"><div class="empty-state"><div class="empty-state-icon">◇</div><h4>No certificates yet</h4><p>Certificates issued after attendance will appear here.</p></div></div>
-  </section>
 
   <div class="event-modal" id="student-event-modal" hidden>
     <div class="event-modal-card">
