@@ -377,7 +377,7 @@ async function buildAiReport(data,result,format){
   return new Promise((resolve,reject)=>{
     const doc=new PDFDocument({size:"A4",margin:44}),chunks=[];doc.on("data",c=>chunks.push(c));doc.on("end",()=>resolve(Buffer.concat(chunks)));doc.on("error",reject);
     const heading=(t,n)=>{doc.moveDown(.5);doc.font("Helvetica-Bold").fontSize(n||13).fillColor("#123d36").text(t,{width:500});doc.moveDown(.2);};
-    const line=(k,v)=>{doc.font("Helvetica-Bold").fontSize(9).fillColor("#28443f").text(k+": ",{continued:true});doc.font("Helvetica").fillColor("#263238").text(String(v||"Not provided"),{width:500});};
+    const line=(k,v)=>{doc.font("Helvetica-Bold").fontSize(9).fillColor("#28443f").text(k+": ",{continued:true});doc.font("Helvetica").fillColor("#263238").text(String(v===null||v===undefined||v===""?"Not provided":v),{width:500});};
     doc.font("Helvetica-Bold").fontSize(20).fillColor("#123d36").text(title,{width:500});doc.moveDown(.3);doc.font("Helvetica").fontSize(8).fillColor("#71817d").text("Generated from NXTURE database records • "+new Date().toLocaleString("en-IN"));heading("Event information");
     details.forEach(x=>line(x[0],x[1]));heading("AI-prepared report");
     narrative.forEach(x=>{if(x.level)heading(x.text,x.level===1?15:x.level===2?12:10);else doc.font("Helvetica").fontSize(9).fillColor("#263238").text(x.text,{width:500,paragraphGap:3});});
@@ -480,51 +480,6 @@ app.delete("/api/events/:eventId/gallery/:photoId",auth(),async(req,res)=>{
     res.json({message:"Photo removed from the event gallery."});
   }catch(e){console.error(e);res.status(500).json({message:"Unable to delete photo."});}
 });
-app.get("/api/reports/events/:eventId.pdf",auth(),async(req,res)=>{
-  try{
-    if(!["admin","faculty"].includes(req.user.role))return res.status(403).json({message:"Only admins and assigned faculty can generate reports."});
-    const event=await get("SELECT * FROM events WHERE id=?",[Number(req.params.eventId)]);
-    if(!event)return res.status(404).json({message:"Event not found."});
-    if(!canManageEvent(req.user,event))return res.status(403).json({message:"You can only generate reports for events within your access."});
-    const results=await Promise.all([
-      get("SELECT COUNT(*) AS registrations,(SELECT COUNT(*) FROM attendance WHERE event_id=?) AS attendance,(SELECT COUNT(*) FROM certificates WHERE event_id=?) AS certificates FROM registrations WHERE event_id=?",[event.id,event.id,event.id]),
-      all("SELECT COALESCE(NULLIF(u.department,''),'Not provided') AS department,COUNT(*) AS total FROM registrations r JOIN users u ON u.id=r.student_id WHERE r.event_id=? GROUP BY department ORDER BY total DESC LIMIT 8",[event.id]),
-      get("SELECT COUNT(*) AS total,ROUND(AVG(rating),1) AS average FROM student_feedback WHERE college=?",[event.college]),
-      all("SELECT image_url AS imageUrl,caption FROM event_gallery WHERE event_id=? AND is_published=1 ORDER BY created_at DESC LIMIT 2",[event.id]),
-      all("SELECT phase_number AS phaseNumber,phase_name AS phaseName,status,result_published AS resultPublished,result_title AS resultTitle FROM event_phases WHERE event_id=? ORDER BY phase_number LIMIT 8",[event.id])
-    ]);
-    const counts=results[0],departments=results[1],feedback=results[2],photos=results[3],phases=results[4];
-    const coordinator=event.responsible_faculty_id?await get("SELECT first_name||' '||last_name AS name FROM users WHERE id=?",[event.responsible_faculty_id]):null;
-    const doc=new PDFDocument({size:"A4",margin:42,bufferPages:true});
-    const safeName=String(event.title||"Event").replace(/[^a-z0-9]+/gi,"-").replace(/^-|-$/g,"").slice(0,50);
-    res.setHeader("Content-Type","application/pdf");res.setHeader("Content-Disposition",'attachment; filename="NXTURE-'+safeName+'-Report.pdf"');
-    doc.pipe(res);
-    const line=(label,value)=>{const raw=value===null||value===undefined||String(value).trim()===""?"Not provided":String(value);const clipped=raw.length>220?raw.slice(0,217)+"...":raw;doc.font("Helvetica-Bold").fontSize(9).fillColor("#28443f").text(label,{continued:true});doc.font("Helvetica").fillColor("#263238").text("  "+clipped,{paragraphGap:3});};
-    doc.font("Helvetica-Bold").fontSize(21).fillColor("#123d36").text("NXTURE | EVENT REPORT");
-    doc.moveDown(.3);doc.font("Helvetica").fontSize(9).fillColor("#71817d").text("Generated from recorded event data • "+new Date().toLocaleString("en-IN"));
-    doc.moveDown(.8);doc.font("Helvetica-Bold").fontSize(16).fillColor("#172b28").text(event.title||"Event");doc.moveDown(.4);
-    line("Category",event.category);line("Organizer",event.college);line("Date",event.date);line("Time",event.time);line("Venue",event.venue);line("Coordinator",coordinator&&coordinator.name);line("Objectives",event.objectives);line("Description",event.description);line("Eligibility",event.eligibility);line("Rules",event.rules);line("Prize details",event.prizes);line("Certificate details",event.certificate_details);
-    doc.moveDown(.6);doc.font("Helvetica-Bold").fontSize(12).fillColor("#123d36").text("Participation & outcomes");doc.moveDown(.2);
-    line("Registrations",counts.registrations);line("Attendance records",counts.attendance);line("Certificates issued",counts.certificates);
-    doc.moveDown(.4);doc.font("Helvetica-Bold").fontSize(10).fillColor("#123d36").text("Department participation");doc.moveDown(.15);doc.font("Helvetica").fontSize(9).fillColor("#263238");
-    if(departments.length)departments.forEach(d=>doc.text(d.department+": "+d.total));else doc.text("No department registration data recorded.");
-    doc.moveDown(.35);doc.font("Helvetica-Bold").fontSize(10).fillColor("#123d36").text("Activities / phases");doc.moveDown(.15);doc.font("Helvetica").fontSize(9).fillColor("#263238");
-    if(phases.length)phases.forEach(p=>doc.text("Phase "+p.phaseNumber+": "+p.phaseName+" — "+p.status+(p.resultPublished?" | "+(p.resultTitle||"Result published"):"")));else doc.text("No event phases recorded.");
-    doc.moveDown(.35);doc.font("Helvetica-Bold").fontSize(10).fillColor("#123d36").text("College feedback snapshot");doc.moveDown(.15);doc.font("Helvetica").fontSize(9).fillColor("#263238").text("Recorded feedback entries: "+(feedback.total||0)+" | Average rating: "+(feedback.average===null?"Not available":feedback.average)+" / 5");
-    doc.moveDown(.35);doc.font("Helvetica-Bold").fontSize(10).fillColor("#123d36").text("Published event gallery");doc.moveDown(.2);
-    if(!photos.length)doc.font("Helvetica").fontSize(9).fillColor("#263238").text("No published event photos available.");
-    for(const photo of photos){
-      const relative=String(photo.imageUrl||"").replace(/^\/uploads\//,"");
-      const photoPath=path.resolve(uploadRoot,relative);
-      if(photoPath.startsWith(path.resolve(uploadRoot)+path.sep)&&fs.existsSync(photoPath)){
-        if(doc.y>610)doc.addPage();
-        try{doc.image(photoPath,{fit:[220,120]});doc.moveDown(.15);doc.font("Helvetica").fontSize(8).fillColor("#4d625c").text(photo.caption||"No caption provided",{width:250});doc.moveDown(.3);}catch{}
-      }
-    }
-    doc.end();
-  }catch(e){console.error(e);if(!res.headersSent)res.status(500).json({message:"Unable to generate the event report."});else res.destroy(e);}
-});
-
 app.get("/api/health",(req,res)=>res.json({status:"ok",database:"sqlite",otpAuth:true,storage:process.env.UPLOAD_DIR ? "configured" : "local"}));
 app.get("/",(req,res)=>res.sendFile(path.join(frontendRoot,"index.html")));
 
