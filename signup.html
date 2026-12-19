@@ -74,7 +74,7 @@
         <div class="heading">
           <span class="section-label">CAMPUS ACCOUNT</span>
           <h2>Create your account</h2>
-          <p>Use your official college email and details to create your NXTURE account.</p>
+          <p>Use your college email and student details to create your NXTURE account.</p>
         </div>
 
         <!-- Student is the only public signup role -->
@@ -113,18 +113,18 @@
           </div>
 
           <div class="field">
-            <label for="email">College email</label>
+            <label for="email">College email address</label>
             <input
               id="email"
               name="email"
               type="email"
               autocomplete="email"
-              placeholder="Enter your college email"
+              placeholder="name@college.edu"
               required
             >
             <small class="field-error" id="email-error"></small>
             <small class="email-hint">
-              Use your official ATME student email address.
+              Use an active email address issued by your college. Students from any college can register.
             </small>
           </div>
 
@@ -134,7 +134,7 @@
             id="send-otp-button"
             data-initial-otp
           >
-            Send OTP to college email
+            Send OTP to email
           </button>
 
           <div id="student-fields">
@@ -204,7 +204,7 @@
             <div class="otp-panel-head">
               <div>
                 <strong>Verify college email</strong>
-                <p>A 6-digit OTP will be sent to your official college email.</p>
+                <p>A 6-digit OTP will be sent to the email address you entered.</p>
               </div>
               <span id="otp-timer"></span>
             </div>

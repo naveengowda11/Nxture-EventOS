@@ -49,7 +49,8 @@ function showSection(id, updateHash = true) {
     registrations: "Registrations",
     students: "Students",
     faculty: "Faculty",
-    feedback: "Student Feedback"
+    feedback: "Student Feedback",
+    gallery: "Event Gallery"
   };
 
   pageTitle.textContent = titles[target] || "Overview";
