@@ -1,4 +1,4 @@
-const state = { events: [], registrations: [], students: [], faculty: [], analytics: { statusCounts: [], categoryCounts: [], paymentCounts: [], monthlyEventCounts: [], eventCategoryCounts: [] }, editingEventId: null };
+const state = { events: [], registrations: [], students: [], faculty: [], feedback: [], analytics: { statusCounts: [], categoryCounts: [], paymentCounts: [], monthlyEventCounts: [], eventCategoryCounts: [] }, editingEventId: null };
 
 const sections = document.querySelectorAll(".admin-section");
 const navItems = document.querySelectorAll(".nav-item");
@@ -48,7 +48,8 @@ function showSection(id, updateHash = true) {
     "create-event": "Create Event",
     registrations: "Registrations",
     students: "Students",
-    faculty: "Faculty"
+    faculty: "Faculty",
+    feedback: "Student Feedback"
   };
 
   pageTitle.textContent = titles[target] || "Overview";
@@ -233,10 +234,18 @@ function beginEditEvent(event) {
   document.getElementById("event-date").value = event.date || ""; document.getElementById("event-time").value = event.time || ""; document.getElementById("event-venue").value = event.venue || "";
   document.getElementById("event-capacity").value = event.capacity ?? ""; document.getElementById("registration-start").value = event.registrationStart || ""; document.getElementById("registration-end").value = event.registrationEnd || "";
   document.getElementById("event-paid").checked = Boolean(event.isPaid); document.getElementById("event-fee").value = event.registrationFee || ""; togglePaymentFields(); populateFacultySelect(event.responsibleFacultyId);
+  document.getElementById("event-participation-type").value = event.participationType || "college";
+  document.getElementById("event-objectives").value = event.objectives || "";
+  document.getElementById("event-prizes").value = event.prizes || "";
+  document.getElementById("event-certificate-details").value = event.certificateDetails || "";
+  document.getElementById("event-participation-details").value = event.participationDetails || "";
+  document.getElementById("event-rules").value = event.rules || "";
+  document.getElementById("event-eligibility").value = event.eligibility || "";
   document.getElementById("create-event-submit").querySelector("span:first-child").textContent = "Update Event";
 }
 function resetEventEditor() {
-  state.editingEventId = null; document.getElementById("event-form").reset(); populateFacultySelect(); togglePaymentFields(); document.getElementById("create-event-submit").querySelector("span:first-child").textContent = "Create Event";
+  state.editingEventId = null; document.getElementById("event-form").reset(); populateFacultySelect();
+    togglePaymentFields(); document.getElementById("create-event-submit").querySelector("span:first-child").textContent = "Create Event";
 }
 function togglePaymentFields() {
   const paid = document.getElementById("event-paid").checked; document.getElementById("fee-field").hidden = !paid; document.getElementById("qr-field").hidden = !paid;
@@ -354,6 +363,8 @@ function populateRegistrationEvents() {
     ).join("");
 }
 
+function renderFeedback(){const box=document.getElementById("feedback-table");if(!box)return;const rows=state.feedback||[];document.getElementById("feedback-record-count").textContent=`${rows.length} records`;box.innerHTML=rows.length?`<table class="table"><thead><tr><th>STUDENT</th><th>RATING</th><th>FEEDBACK</th><th>SUBMITTED</th></tr></thead><tbody>${rows.map(f=>`<tr><td><strong>${escapeHtml(f.studentName||"Student")}</strong><br><small>${escapeHtml(f.studentCode||"—")} · ${escapeHtml(f.department||"")}</small></td><td><strong>${"★".repeat(Number(f.rating)||0)}${"☆".repeat(5-(Number(f.rating)||0))}</strong> (${Number(f.rating)||0}/5)</td><td>${escapeHtml(f.message||"")}</td><td>${escapeHtml(f.createdAt?new Date(f.createdAt).toLocaleString("en-IN"):"—")}</td></tr>`).join("")}</tbody></table>`:`<div class="empty-state"><strong>No feedback received yet</strong><p>Student submissions will appear here.</p></div>`;}
+
 async function loadAdminData() {
   const token = localStorage.getItem("nxture_token");
 
@@ -365,6 +376,7 @@ async function loadAdminData() {
     renderStudents();
     renderFaculty();
     renderAnalytics();
+    renderFeedback();
     return;
   }
 
@@ -381,6 +393,7 @@ async function loadAdminData() {
     state.registrations = Array.isArray(data.registrations) ? data.registrations : [];
     state.students = Array.isArray(data.students) ? data.students : [];
     state.faculty = Array.isArray(data.faculty) ? data.faculty : [];
+    state.feedback = Array.isArray(data.feedback) ? data.feedback : [];
     state.analytics = { ...(data.analytics || {}), monthlyEventCounts: data.analytics?.monthlyEventCounts || [], eventCategoryCounts: data.analytics?.eventCategoryCounts || [], attendanceCount: Number(data.attendanceCount || 0), certificateCount: Number(data.certificateCount || 0) };
 
     updateOverview();
@@ -392,6 +405,7 @@ async function loadAdminData() {
     renderStudents();
     renderFaculty();
     populateFacultySelect();
+    renderFeedback();
   } catch {
     state.events = [];
     state.registrations = [];
@@ -499,13 +513,13 @@ document.getElementById("event-form").addEventListener("submit", async (event) =
   const form = event.currentTarget, message = document.getElementById("event-form-message"), submit = document.getElementById("create-event-submit");
   const fields = { title:document.getElementById("event-title"), category:document.getElementById("event-category-input"), description:document.getElementById("event-description"), date:document.getElementById("event-date"), time:document.getElementById("event-time"), venue:document.getElementById("event-venue"), capacity:document.getElementById("event-capacity"), registrationStart:document.getElementById("registration-start"), registrationEnd:document.getElementById("registration-end") };
   const required = [["title","Event title is required."],["category","Select an event category."],["description","Event description is required."],["date","Event date is required."],["time","Event time is required."],["venue","Event venue is required."]];
-  document.querySelectorAll("#event-form .error").forEach(x=>x.textContent=""); let valid=true; required.forEach(([key,text])=>{if(!fields[key].value.trim()){fields[key].classList.add("invalid"); const err=document.getElementById(`${key}-error`); if(err) err.textContent=text; valid=false;}}); if(!valid)return;
+  document.querySelectorAll("#event-form .error").forEach(x=>x.textContent=""); document.getElementById("event-faculty").classList.remove("invalid"); let valid=true; required.forEach(([key,text])=>{if(!fields[key].value.trim()){fields[key].classList.add("invalid"); const err=document.getElementById(`${key}-error`); if(err) err.textContent=text; valid=false;}}); if(!valid)return; const facultySelect=document.getElementById("event-faculty"); if(!facultySelect.value){facultySelect.classList.add("invalid");document.getElementById("event-faculty-error").textContent="Select the faculty member responsible for this event.";return;}
   const paid=document.getElementById("event-paid").checked, fee=document.getElementById("event-fee").value, image=document.getElementById("event-image").files[0], qr=document.getElementById("payment-qr").files[0];
   if(paid && (!fee || Number(fee)<=0)){message.textContent="Enter a valid registration fee for a paid event.";return;}
   if(paid && !state.editingEventId && !qr){message.textContent="Upload the payment QR image for a paid event.";return;}
-  const formData=new FormData(); formData.append("title",fields.title.value.trim()); formData.append("category",fields.category.value); formData.append("description",fields.description.value.trim()); formData.append("date",fields.date.value); formData.append("time",fields.time.value); formData.append("venue",fields.venue.value.trim()); formData.append("capacity",fields.capacity.value); formData.append("registrationStart",fields.registrationStart.value); formData.append("registrationEnd",fields.registrationEnd.value); formData.append("isPaid",paid); formData.append("registrationFee",paid?fee:"0"); formData.append("responsibleFacultyId",document.getElementById("event-faculty").value); if(image)formData.append("eventImage",image); if(qr)formData.append("paymentQr",qr);
+  const formData=new FormData(); formData.append("title",fields.title.value.trim()); formData.append("category",fields.category.value); formData.append("description",fields.description.value.trim()); formData.append("date",fields.date.value); formData.append("time",fields.time.value); formData.append("venue",fields.venue.value.trim()); formData.append("capacity",fields.capacity.value); formData.append("registrationStart",fields.registrationStart.value); formData.append("registrationEnd",fields.registrationEnd.value); formData.append("isPaid",paid); formData.append("registrationFee",paid?fee:"0"); formData.append("responsibleFacultyId",document.getElementById("event-faculty").value); formData.append("participationType",document.getElementById("event-participation-type").value); formData.append("objectives",document.getElementById("event-objectives").value); formData.append("prizes",document.getElementById("event-prizes").value); formData.append("certificateDetails",document.getElementById("event-certificate-details").value); formData.append("participationDetails",document.getElementById("event-participation-details").value); formData.append("rules",document.getElementById("event-rules").value); formData.append("eligibility",document.getElementById("event-eligibility").value); if(image)formData.append("eventImage",image); if(qr)formData.append("paymentQr",qr);
   submit.disabled=true; submit.querySelector("span:first-child").textContent=state.editingEventId?"Updating...":"Creating...";
-  try{const token=localStorage.getItem("nxture_token"), url=state.editingEventId?`/api/admin/events/${state.editingEventId}`:"/api/admin/events", response=await fetch(url,{method:state.editingEventId?"PUT":"POST",headers:{...(token?{Authorization:`Bearer ${token}`}:{})},body:formData}),data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.message||"Unable to save event.");message.textContent=data.message||"Event saved successfully.";message.classList.add("success");resetEventEditor();await loadAdminData();showSection("events");}catch(error){message.textContent=error.message;}finally{submit.disabled=false;submit.querySelector("span:first-child").textContent="Create Event";}
+  try{const token=localStorage.getItem("nxture_token"), url=state.editingEventId?`/api/admin/events/${state.editingEventId}`:"/api/admin/events", response=await fetch(url,{method:state.editingEventId?"PUT":"POST",headers:{...(token?{Authorization:`Bearer ${token}`}:{})},body:formData}),data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.message||"Unable to save event.");message.textContent=data.message||"Event saved successfully.";if(data.announcement){const a=data.announcement;message.textContent+=` Student notifications: ${a.notified}. Announcement emails sent: ${a.email?.sent||0}${a.email?.skipped?" (email service not configured)":a.email?.failed?`, failed: ${a.email.failed}`:""}.`; }message.classList.add("success");resetEventEditor();await loadAdminData();showSection("events");}catch(error){message.textContent=error.message;}finally{submit.disabled=false;submit.querySelector("span:first-child").textContent="Create Event";}
 });
 
 document.getElementById("event-paid").addEventListener("change",togglePaymentFields);
