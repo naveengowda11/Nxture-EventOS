@@ -286,6 +286,14 @@ Keep the admin credentials private. Do not put real passwords in source code, sc
 2. Phase status and details can be updated through event management.
 3. When results are published, registered students can view the update through the student dashboard and in-app notifications.
 
+### Event gallery and PDF reports
+
+- Admins can upload, publish/hide, and delete photos for events belonging to their college.
+- Faculty can perform the same actions only for events assigned to them.
+- Students can view published photos for events available to their participation scope; they cannot upload, change, or delete gallery content.
+- Admins and assigned faculty can download a PDF report from the dashboard gallery section or ask their role-specific assistant to generate one. It uses recorded event data and labels missing information rather than inventing it.
+- Gallery images use the configured `UPLOAD_DIR`. On Render, keep this on the persistent disk mount (`/var/data/uploads`) or replace local storage with a durable object-storage provider before scaling to multiple instances.
+
 ## API Overview
 
 The backend exposes REST-style endpoints under `/api`.
@@ -300,6 +308,8 @@ The backend exposes REST-style endpoints under `/api`.
 | Faculty | `GET /api/faculty/dashboard`, `POST /api/faculty/events/:eventId/attendance`, `POST /api/faculty/scan-qr`, `POST /api/faculty/events/:eventId/certificate` |
 | Certificates | `GET /api/certificates/verify/:code` |
 | Assistant | `POST /api/ai-assistant`, `POST /api/student/ai-assistant` |
+| Event gallery | `GET/POST /api/events/:eventId/gallery`, `PATCH/DELETE /api/events/:eventId/gallery/:photoId` |
+| PDF reports | `GET /api/reports/events/:eventId.pdf` (admin or assigned faculty only) |
 | Health check | `GET /api/health` |
 
 For request payloads, validation rules, and authorization requirements, refer to the route handlers in `backend/server.js`.
