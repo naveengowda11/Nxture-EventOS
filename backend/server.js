@@ -327,174 +327,104 @@ function aiTokens(value) {
   const stop = new Set(['what','when','where','which','who','whom','whose','how','can','could','would','should','will','does','did','do','is','are','was','were','the','a','an','and','or','for','to','of','in','on','at','about','tell',' me','please','show','give','details','detail','this','that','it','there','their','my','our','your','with','from','has','have','had','be','i','we','you']);
   return String(value || '').toLowerCase().replace(/[^a-z0-9@.\s-]/g, ' ').split(/\s+/).filter(t => t && t.length > 2 && !stop.has(t));
 }
-function aiClean(value) { return String(value || '').trim(); }
-function aiDate(value) {
-  if (!value) return 'not provided';
-  const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? String(value) : d.toLocaleDateString('en-IN', {day:'2-digit',month:'short',year:'numeric'});
+
+function aiFindEvent(query,events,contextEventId){
+  const q=String(query||"").toLowerCase();
+  const ranked=events.map(e=>{const title=String(e.title||"").toLowerCase();if(title&&q.includes(title))return {event:e,score:100};const tokens=[...new Set(aiTokens(q))],titleTokens=[...new Set(aiTokens(title))];return {event:e,score:tokens.filter(t=>titleTokens.some(x=>x===t||x.startsWith(t)||t.startsWith(x))).length};}).sort((a,b)=>b.score-a.score);
+  if(ranked[0]&&ranked[0].score>0)return ranked[0].event;
+  return contextEventId?events.find(e=>Number(e.id)===Number(contextEventId))||null:null;
 }
-function aiFindEvent(query, events, contextEventId) {
-  const tokens = [...new Set(aiTokens(query))];
-  const normalized = String(query || '').toLowerCase();
-  const ranked = events.map(event => {
-    const title = String(event.title || '').toLowerCase();
-    const titleTokens = [...new Set(aiTokens(title))];
-    if (title && normalized.includes(title)) return {event, score:100 + titleTokens.length};
-    let titleHits = 0, otherHits = 0;
-    for (const token of tokens) {
-      if (titleTokens.some(t => t === token || t.startsWith(token) || token.startsWith(t))) titleHits++;
-      else if ([event.category,event.description,event.venue].some(v => String(v || '').toLowerCase().includes(token))) otherHits++;
-    }
-    return {event, score:titleHits * 5 + otherHits};
-  }).sort((a,b) => b.score-a.score);
-  if (!ranked.length) return null;
-  const best = ranked[0];
-  // Prefer an explicit event-name match; use the previous event only for follow-up questions.
-  if (best.score >= 5) return best.event;
-  return contextEventId ? (events.find(e => Number(e.id) === Number(contextEventId)) || null) : null;
+const aiReportFiles=new Map();
+function aiSafeHistory(history){return Array.isArray(history)?history.slice(-12).filter(m=>m&&["user","assistant"].includes(m.role)&&typeof m.content==="string").map(m=>({role:m.role,content:m.content.slice(0,1600)})):[];}
+function aiDate(value){if(!value)return "Not provided";const d=new Date(value);return Number.isNaN(d.getTime())?String(value):d.toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"});}
+async function callNxtureAI(query,history,role,events,selectedEvent,eventDetails){
+  if(!process.env.AI_API_KEY){const e=new Error("Conversational AI is not configured. Add AI_API_KEY and AI_MODEL to backend/.env and your hosting environment, then restart the server.");e.status=503;throw e;}
+  const context=selectedEvent?{selectedEvent:Object.assign({},selectedEvent,{phases:eventDetails.phases,metrics:eventDetails.metrics}),otherEvents:events.filter(x=>Number(x.id)!==Number(selectedEvent.id)).map(x=>({id:x.id,title:x.title,date:x.date,venue:x.venue,status:x.status}))}:{availableEvents:events.map(x=>({id:x.id,title:x.title,date:x.date,venue:x.venue,status:x.status,category:x.category,description:x.description}))};
+  const system="You are NXTURE's conversational campus event assistant. Answer naturally, not as a keyword matcher. Use conversation history to resolve short follow-ups such as 'date', 'where?' and 'what about prizes?'. Use ONLY the supplied authorized NXTURE database context. Never invent missing data. If a value is absent, say it has not been recorded. If the user asks to create, prepare, export or generate a report/document, return action='report'. Use format='pdf' for PDF and format='docx' for Word/document (default PDF). For reports, write a substantial structured reportMarkdown grounded in the data. Otherwise return action='answer'. Return ONLY valid JSON with keys action, answer, format, reportTitle, reportMarkdown, eventId.";
+  const messages=[{role:"system",content:system}].concat(history,[{role:"user",content:"Current request: "+query+"\nAuthenticated role: "+role+"\nAuthorized NXTURE data (JSON):\n"+JSON.stringify(context)}]);
+  const base=(process.env.AI_BASE_URL||"https://api.openai.com/v1").replace(/\/+$/,"");
+  const response=await fetch(base+"/chat/completions",{method:"POST",headers:{"Authorization":"Bearer "+process.env.AI_API_KEY,"Content-Type":"application/json"},body:JSON.stringify({model:process.env.AI_MODEL||"gpt-4o-mini",temperature:0.25,response_format:{type:"json_object"},messages})});
+  const body=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(body.error&&body.error.message||"The AI provider could not complete the request.");
+  const content=body.choices&&body.choices[0]&&body.choices[0].message&&body.choices[0].message.content;
+  if(!content)throw new Error("The AI provider returned an empty response.");
+  try{return JSON.parse(content);}catch{throw new Error("The AI provider returned an invalid response. Please try again.");}
 }
-function aiFieldQuestion(query) {
-  const q=String(query||'').toLowerCase();
-  if (/prize|reward|winner|cash|award/.test(q)) return 'prizes';
-  if (/objective|purpose|aim|goal/.test(q)) return 'objectives';
-  if (/certificate/.test(q)) return 'certificateDetails';
-  if (/eligib|who can|eligible/.test(q)) return 'eligibility';
-  if (/rule|guideline|regulation/.test(q)) return 'rules';
-  if (/team size|team members|participation details|how many members/.test(q)) return 'participationDetails';
-  if (/fee|price|cost|how much|registration amount/.test(q)) return 'registrationFee';
-  if (/venue|where|location/.test(q)) return 'venue';
-  if (/date|when|scheduled|day is/.test(q)) return 'date';
-  if (/time|timing|starts|start time/.test(q)) return 'time';
-  if (/faculty|coordinator|organizer|organized by/.test(q)) return 'organizer';
-  if (/phase|round|stage|result|shortlist|selected/.test(q)) return 'phases';
-  if (/description|overview|about|what is|tell me more/.test(q)) return 'description';
-  return null;
+async function getEventReportData(eventId){
+  const event=await get(eventSelect()+" WHERE e.id=?",[eventId]);if(!event)return null;
+  const phasesPromise=getEventPhases(eventId);
+  const participantsPromise=all("SELECT r.id,r.status AS registrationStatus,r.payment_status AS paymentStatus,r.payment_reference AS paymentReference,r.registered_at AS registeredAt,u.first_name||' '||u.last_name AS studentName,u.student_id AS studentId,u.department,u.year,CASE WHEN a.id IS NULL THEN 'Not marked' ELSE 'Present' END AS attendanceStatus,CASE WHEN c.id IS NULL THEN 'Not issued' ELSE 'Issued' END AS certificateStatus,c.verification_code AS certificateCode FROM registrations r JOIN users u ON u.id=r.student_id LEFT JOIN attendance a ON a.event_id=r.event_id AND a.student_id=r.student_id LEFT JOIN certificates c ON c.event_id=r.event_id AND c.student_id=r.student_id WHERE r.event_id=? ORDER BY r.registered_at ASC",[eventId]);
+  const metricsPromise=get("SELECT (SELECT COUNT(*) FROM registrations WHERE event_id=?) AS registrations,(SELECT COUNT(*) FROM attendance WHERE event_id=?) AS attendance,(SELECT COUNT(*) FROM certificates WHERE event_id=?) AS certificates,(SELECT COUNT(*) FROM registrations WHERE event_id=? AND payment_status='verified') AS verifiedPayments,(SELECT COUNT(*) FROM registrations WHERE event_id=? AND payment_status='pending') AS pendingPayments,(SELECT COUNT(*) FROM registrations WHERE event_id=? AND payment_status='rejected') AS rejectedPayments,(SELECT COUNT(*) FROM event_gallery WHERE event_id=?) AS galleryPhotos,(SELECT COUNT(*) FROM event_gallery WHERE event_id=? AND is_published=1) AS publishedPhotos",[eventId,eventId,eventId,eventId,eventId,eventId,eventId,eventId]);
+  const [phases,participants,metrics]=await Promise.all([phasesPromise,participantsPromise,metricsPromise]);return {event,phases,participants,metrics};
 }
-function aiAnswerForEvent(query,event,phases) {
-  const field=aiFieldQuestion(query);
-  if (!event) return null;
-  if (field==='prizes') return aiClean(event.prizes) ? `Prize details for ${event.title}:\n${event.prizes}` : `Prize details have not been published for ${event.title} yet.`;
-  if (field==='objectives') return aiClean(event.objectives) ? `Objectives of ${event.title}:\n${event.objectives}` : `Objectives have not been published for ${event.title} yet.`;
-  if (field==='certificateDetails') return aiClean(event.certificateDetails) ? `Certificate details for ${event.title}:\n${event.certificateDetails}` : `Certificate details have not been published for ${event.title} yet.`;
-  if (field==='eligibility') return aiClean(event.eligibility) ? `Eligibility for ${event.title}:\n${event.eligibility}` : `Eligibility information has not been published for ${event.title} yet.`;
-  if (field==='rules') return aiClean(event.rules) ? `Rules and guidelines for ${event.title}:\n${event.rules}` : `Rules have not been published for ${event.title} yet.`;
-  if (field==='participationDetails') return aiClean(event.participationDetails) ? `Participation details for ${event.title}:\n${event.participationDetails}` : `Team or participation details have not been published for ${event.title} yet.`;
-  if (field==='registrationFee') return Number(event.isPaid) ? `The registration fee for ${event.title} is ₹${event.registrationFee ?? 'not specified'}.` : `${event.title} is free to register.`;
-  if (field==='venue') return `${event.title} will take place at ${event.venue || 'a venue that has not been published yet'}.`;
-  if (field==='date') return `${event.title} is scheduled for ${aiDate(event.date)}.`;
-  if (field==='time') return `${event.title} is scheduled at ${event.time || 'a time that has not been published yet'}.`;
-  if (field==='organizer') return `${event.title} is organized by ${event.college || 'the organizing college listed on NXTURE'}. Responsible faculty: ${event.responsibleFacultyName || 'not published'}.`;
-  if (field==='phases') {
-    if (!phases.length) return `No phases or rounds have been published for ${event.title} yet.`;
-    return `${event.title} has ${phases.length} phase${phases.length===1?'':'s'}:\n` + phases.map(p => `Phase ${p.phaseNumber}: ${p.phaseName} — ${p.status}${p.startDate || p.endDate ? ` (${p.startDate ? aiDate(p.startDate) : ''}${p.endDate ? ` to ${aiDate(p.endDate)}` : ''})` : ''}${p.resultPublished ? `\nResult: ${p.resultTitle || 'Published'}${p.resultDetails ? ` — ${p.resultDetails}` : ''}` : ''}`).join('\n');
+function reportNarrative(markdown){return String(markdown||"").split(/\r?\n/).map(x=>x.trim()).filter(Boolean).map(x=>({text:x.replace(/^#{1,3}\s*/,"").replace(/^[-*]\s+/,"• "),level:/^###\s/.test(x)?3:/^##\s/.test(x)?2:/^#\s/.test(x)?1:0}));}
+async function buildAiReport(data,result,format){
+  const event=data.event,metrics=data.metrics,phases=data.phases,participants=data.participants;
+  const title=String(result.reportTitle||event.title+" — Event Report").slice(0,180),narrative=reportNarrative(result.reportMarkdown||result.answer);
+  const details=[["Organizer",event.college],["Category",event.category],["Date",aiDate(event.date)],["Time",event.time],["Venue",event.venue],["Coordinator",event.responsibleFacultyName],["Status",event.status],["Participation",event.participationType],["Objectives",event.objectives],["Description",event.description],["Eligibility",event.eligibility],["Rules",event.rules],["Prizes",event.prizes],["Certificates",event.certificateDetails],["Participation details",event.participationDetails],["Registration fee",Number(event.isPaid)?"INR "+event.registrationFee:"Free"]];
+  if(format==="docx"){
+    const lib=require("docx"),children=[new lib.Paragraph({text:title,heading:lib.HeadingLevel.TITLE}),new lib.Paragraph({text:"Generated from NXTURE database records • "+new Date().toLocaleString("en-IN")}),new lib.Paragraph({text:"Event information",heading:lib.HeadingLevel.HEADING_1})];
+    details.forEach(x=>children.push(new lib.Paragraph({children:[new lib.TextRun({text:x[0]+": ",bold:true}),new lib.TextRun({text:String(x[1]||"Not provided")})]})));
+    children.push(new lib.Paragraph({text:"AI-prepared report",heading:lib.HeadingLevel.HEADING_1}));
+    narrative.forEach(x=>children.push(new lib.Paragraph({text:x.text,heading:x.level===1?lib.HeadingLevel.HEADING_1:x.level===2?lib.HeadingLevel.HEADING_2:x.level===3?lib.HeadingLevel.HEADING_3:undefined})));
+    children.push(new lib.Paragraph({text:"Participation and outcomes",heading:lib.HeadingLevel.HEADING_1}),new lib.Paragraph({text:"Registrations: "+metrics.registrations+" | Attendance: "+metrics.attendance+" | Certificates: "+metrics.certificates}),new lib.Paragraph({text:"Payments — verified: "+metrics.verifiedPayments+", pending: "+metrics.pendingPayments+", rejected: "+metrics.rejectedPayments}),new lib.Paragraph({text:"Event phases",heading:lib.HeadingLevel.HEADING_1}));
+    if(phases.length)phases.forEach(p=>children.push(new lib.Paragraph({text:"Phase "+p.phaseNumber+": "+p.phaseName+" — "+p.status+(p.description?" — "+p.description:"")+(p.resultPublished?" — Result: "+(p.resultTitle||"Published")+(p.resultDetails?": "+p.resultDetails:""):"")})));
+    children.push(new lib.Paragraph({text:"Registered participants",heading:lib.HeadingLevel.HEADING_1}));
+    const rows=[["Student","Student ID","Department","Year","Registration","Payment","Attendance","Certificate"]].concat(participants.map(p=>[p.studentName,p.studentId,p.department,p.year,p.registrationStatus,p.paymentStatus,p.attendanceStatus,p.certificateStatus].map(v=>String(v??"—"))));
+    children.push(new lib.Table({width:{size:100,type:lib.WidthType.PERCENTAGE},rows:rows.map(row=>new lib.TableRow({children:row.map(cell=>new lib.TableCell({children:[new lib.Paragraph({text:cell})]}))}))}));
+    return lib.Packer.toBuffer(new lib.Document({sections:[{children}]}));
   }
-  if (field==='description') return `${event.title}\n${event.description || 'A detailed description has not been published.'}`;
-  return `${event.title}\nCategory: ${event.category || 'not specified'}\nDescription: ${event.description || 'not published'}\nOrganizer: ${event.college || 'not published'}\nDate: ${aiDate(event.date)}\nTime: ${event.time || 'not published'}\nVenue: ${event.venue || 'not published'}\nRegistration: ${Number(event.isPaid) ? `₹${event.registrationFee ?? 'not specified'}` : 'Free'}\nStatus: ${event.status || 'published'}`;
+  return new Promise((resolve,reject)=>{
+    const doc=new PDFDocument({size:"A4",margin:44}),chunks=[];doc.on("data",c=>chunks.push(c));doc.on("end",()=>resolve(Buffer.concat(chunks)));doc.on("error",reject);
+    const heading=(t,n)=>{doc.moveDown(.5);doc.font("Helvetica-Bold").fontSize(n||13).fillColor("#123d36").text(t,{width:500});doc.moveDown(.2);};
+    const line=(k,v)=>{doc.font("Helvetica-Bold").fontSize(9).fillColor("#28443f").text(k+": ",{continued:true});doc.font("Helvetica").fillColor("#263238").text(String(v||"Not provided"),{width:500});};
+    doc.font("Helvetica-Bold").fontSize(20).fillColor("#123d36").text(title,{width:500});doc.moveDown(.3);doc.font("Helvetica").fontSize(8).fillColor("#71817d").text("Generated from NXTURE database records • "+new Date().toLocaleString("en-IN"));heading("Event information");
+    details.forEach(x=>line(x[0],x[1]));heading("AI-prepared report");
+    narrative.forEach(x=>{if(x.level)heading(x.text,x.level===1?15:x.level===2?12:10);else doc.font("Helvetica").fontSize(9).fillColor("#263238").text(x.text,{width:500,paragraphGap:3});});
+    heading("Participation and outcomes");line("Registrations",metrics.registrations);line("Attendance",metrics.attendance);line("Certificates issued",metrics.certificates);line("Payments","Verified "+metrics.verifiedPayments+" • Pending "+metrics.pendingPayments+" • Rejected "+metrics.rejectedPayments);
+    heading("Event phases");if(phases.length)phases.forEach(p=>line("Phase "+p.phaseNumber+" — "+p.phaseName,p.status+(p.description?" | "+p.description:"")+(p.resultPublished?" | Result: "+(p.resultTitle||"Published")+(p.resultDetails?" — "+p.resultDetails:""):"")));else doc.font("Helvetica").fontSize(9).text("No phases have been recorded.");
+    heading("Registered participants");doc.font("Helvetica-Bold").fontSize(7).text("Student | Student ID | Department | Year | Registration | Payment | Attendance | Certificate",{width:500});
+    participants.forEach(p=>doc.font("Helvetica").fontSize(7).text([p.studentName,p.studentId,p.department,p.year,p.registrationStatus,p.paymentStatus,p.attendanceStatus,p.certificateStatus].map(v=>String(v??"—")).join(" | "),{width:500}));
+    doc.end();
+  });
 }
-
-async function handleAiAssistant(req, res) {
-  try {
-    const query = String(req.body.query || '').trim();
-    const contextEventId = Number(req.body.contextEventId) || null;
-    if (!query) return res.status(400).json({message:'Ask me a question about information available on NXTURE.'});
-    if (query.length > 500) return res.status(400).json({message:'Please keep your question below 500 characters.'});
-
-    const role = req.user.role;
-    let events = [];
-    let registrations = [];
-    let scopeLabel = '';
-
-    if (role === 'student') {
-      events = await all(`${eventSelect()} WHERE COALESCE(e.status,'published') IN ('published','live','completed') AND (LOWER(REPLACE(COALESCE(e.participation_type,'college'),'-','_')) IN ('inter_college','open') OR LOWER(TRIM(e.college))=LOWER(TRIM(?))) ORDER BY datetime(e.date||' '||e.time) ASC`, [req.user.college]);
-      registrations = await all(`SELECT r.id,r.event_id AS eventId,r.status,r.payment_status AS paymentStatus,e.title AS eventTitle,e.date,e.time,e.venue,e.is_paid AS isPaid,e.registration_fee AS registrationFee,e.college AS organizerCollege FROM registrations r JOIN events e ON e.id=r.event_id WHERE r.student_id=? ORDER BY r.registered_at DESC`, [req.user.id]);
-      scopeLabel = 'events available to you';
-    } else if (role === 'faculty') {
-      events = await all(`${eventSelect()} WHERE e.responsible_faculty_id=? ORDER BY datetime(e.date||' '||e.time) ASC`, [req.user.id]);
-      scopeLabel = 'events assigned to you';
-    } else if (role === 'admin') {
-      events = await all(`${eventSelect()} WHERE e.college=? ORDER BY datetime(e.date||' '||e.time) ASC`, [req.user.college]);
-      scopeLabel = 'events organized by your college';
+async function handleAiAssistant(req,res){
+  try{
+    const query=String(req.body.query||"").trim(),contextEventId=Number(req.body.contextEventId)||null,role=req.user.role;
+    if(!query)return res.status(400).json({message:"Ask a question about NXTURE."});
+    if(query.length>1200)return res.status(400).json({message:"Please keep your message below 1,200 characters."});
+    let events=[];
+    if(role==="student")events=await all(eventSelect()+" WHERE COALESCE(e.status,'published') IN ('published','live','completed') AND (LOWER(REPLACE(COALESCE(e.participation_type,'college'),'-','_')) IN ('inter_college','open') OR LOWER(TRIM(e.college))=LOWER(TRIM(?))) ORDER BY datetime(e.date||' '||e.time) ASC",[req.user.college]);
+    else if(role==="faculty")events=await all(eventSelect()+" WHERE e.responsible_faculty_id=? ORDER BY datetime(e.date||' '||e.time) ASC",[req.user.id]);
+    else if(role==="admin")events=await all(eventSelect()+" WHERE e.college=? ORDER BY datetime(e.date||' '||e.time) ASC",[req.user.college]);
+    const selected=aiFindEvent(query,events,contextEventId)||(events.length===1?events[0]:null);
+    const details=selected?await getEventReportData(selected.id):null;
+    const result=await callNxtureAI(query,aiSafeHistory(req.body.history),role,events,selected,details);
+    if(result.action==="report"){
+      if(!["admin","faculty"].includes(role))return res.status(403).json({answer:"Only an administrator or the faculty member responsible for the event can generate its full report."});
+      if(!selected||!details)return res.json({answer:"Which event should I prepare the report for? Please mention its title."});
+      const format=String(result.format||(/docx|word|document/.test(query.toLowerCase())?"docx":"pdf")).toLowerCase()==="docx"?"docx":"pdf";
+      const buffer=await buildAiReport(details,result,format),id=crypto.randomUUID();
+      aiReportFiles.set(id,{buffer,ownerId:req.user.id,format,eventTitle:selected.title});
+      return res.json({answer:result.answer||"I've prepared the "+format.toUpperCase()+" report for "+selected.title+" using its NXTURE records.",grounded:true,eventId:selected.id,eventTitle:selected.title,reportUrl:"/api/ai-reports/"+id,reportFormat:format});
     }
-
-    const q = query.toLowerCase();
-    if ((role === 'admin' || role === 'faculty') && /generate|create|download|export/.test(q) && /report|pdf/.test(q)) {
-      const reportEvent = aiFindEvent(query, events);
-      if (!reportEvent) return res.json({answer:'I could not identify the event. Include its event title, for example: Generate a report for CodeStorm 2026.',grounded:false});
-      return res.json({answer:'I found '+reportEvent.title+'. The report is ready to generate using the recorded event data.',grounded:true,eventId:reportEvent.id,eventTitle:reportEvent.title,reportUrl:'/api/reports/events/'+reportEvent.id+'.pdf'});
-    }
-
-    if (/^(what|which|show|list|display)?\s*(are there|is there|me)?\s*(the )?(available |upcoming |current )?events\b/.test(q) || /\b(upcoming events|available events|list events|show events)\b/.test(q)) {
-      const upcoming = events.filter(e => ['published','live'].includes(String(e.status || 'published'))).slice(0, 10);
-      const answer = upcoming.length
-        ? `Here are the current ${scopeLabel}:\n${upcoming.map(e => `• ${e.title} — ${aiDate(e.date)} — ${e.venue || 'Venue not published'}`).join('\n')}`
-        : `There are no current ${scopeLabel} right now.`;
-      return res.json({answer, grounded:true});
-    }
-
-    if (role === 'student' && /my registration|my registrations|registered event|did i register|my payment|payment status/.test(q)) {
-      if (!registrations.length) return res.json({answer:'You do not have any event registrations yet.',grounded:true});
-      const answer = `Your current registrations:\n${registrations.map(r => `• ${r.eventTitle} — ${r.status || 'registered'}${Number(r.isPaid) ? ` — Payment: ${r.paymentStatus || 'pending'}` : ''}`).join('\n')}`;
-      return res.json({answer,grounded:true});
-    }
-
-    const countQuestion = /(how many|number of|count|total).*(student|participant|registration|attendance|attended|certificate|payment)/.test(q)
-      || /(student|participant|registration|attendance|attended|certificate|payment).*(how many|number|count|total)/.test(q);
-    if ((role === 'admin' || role === 'faculty') && countQuestion) {
-      const event = aiFindEvent(query, events);
-      if (event) {
-        const counts = await get(`SELECT
-          (SELECT COUNT(*) FROM registrations WHERE event_id=?) AS registrations,
-          (SELECT COUNT(*) FROM attendance WHERE event_id=?) AS attendance,
-          (SELECT COUNT(*) FROM certificates WHERE event_id=?) AS certificates,
-          (SELECT COUNT(*) FROM registrations WHERE event_id=? AND payment_status='verified') AS verifiedPayments,
-          (SELECT COUNT(*) FROM registrations WHERE event_id=? AND payment_status='pending') AS pendingPayments,
-          (SELECT COUNT(*) FROM registrations WHERE event_id=? AND payment_status='rejected') AS rejectedPayments`, [event.id,event.id,event.id,event.id,event.id,event.id]);
-        if (/attendance|attended/.test(q)) return res.json({answer:`${event.title} has ${counts.attendance || 0} attendance record${Number(counts.attendance) === 1 ? '' : 's'} out of ${event.registrationCount || 0} registration${Number(event.registrationCount) === 1 ? '' : 's'}.`,grounded:true,eventId:event.id,eventTitle:event.title});
-        if (/certificate/.test(q)) return res.json({answer:`${event.title} has ${counts.certificates || 0} certificate${Number(counts.certificates) === 1 ? '' : 's'} issued.`,grounded:true,eventId:event.id,eventTitle:event.title});
-        if (/payment/.test(q)) return res.json({answer:`For ${event.title}: ${counts.verifiedPayments || 0} verified, ${counts.pendingPayments || 0} pending, and ${counts.rejectedPayments || 0} rejected payment record${Number(counts.verifiedPayments)+Number(counts.pendingPayments)+Number(counts.rejectedPayments) === 1 ? '' : 's'}.`,grounded:true,eventId:event.id,eventTitle:event.title});
-        return res.json({answer:`${event.title} currently has ${event.registrationCount || 0} registration${Number(event.registrationCount) === 1 ? '' : 's'}.`,grounded:true,eventId:event.id,eventTitle:event.title});
-      }
-      if (/all|overall|total/.test(q)) {
-        // Keep aggregate answers inside the caller's authorized scope.
-        const scopeSql = role === 'faculty' ? 'e.responsible_faculty_id=?' : 'e.college=?';
-        const scopeValue = role === 'faculty' ? req.user.id : req.user.college;
-        const counts = await get(`SELECT
-          (SELECT COUNT(*) FROM registrations r JOIN events e ON e.id=r.event_id WHERE ${scopeSql}) AS registrations,
-          (SELECT COUNT(*) FROM attendance a JOIN events e ON e.id=a.event_id WHERE ${scopeSql}) AS attendance,
-          (SELECT COUNT(*) FROM certificates c JOIN events e ON e.id=c.event_id WHERE ${scopeSql}) AS certificates`, [scopeValue,scopeValue,scopeValue]);
-        const scopeText = role === 'faculty' ? 'your assigned events' : "your college's events";
-        if (/attendance|attended/.test(q)) return res.json({answer:`Across ${scopeText}, there are ${counts.attendance || 0} attendance records.`,grounded:true});
-        if (/certificate/.test(q)) return res.json({answer:`Across ${scopeText}, ${counts.certificates || 0} certificates have been issued.`,grounded:true});
-        return res.json({answer:`Across ${scopeText}, there are ${counts.registrations || 0} registrations.`,grounded:true});
-      }
-    }
-
-    const event = aiFindEvent(query, events, contextEventId);
-    if (event) {
-      const phases = await getEventPhases(event.id);
-      const answer = aiAnswerForEvent(query,event,phases);
-      return res.json({answer,grounded:true,eventId:event.id,eventTitle:event.title});
-    }
-
-    if (/hello|hi|hey|help|what can you do/.test(q)) {
-      const intro = role === 'admin'
-        ? 'Hi! I am the NXTURE AI Assistant for Admin. Ask me about events, registrations, participant counts, attendance, certificates, payments, phases, results, or college event information.'
-        : role === 'faculty'
-          ? 'Hi! I am the NXTURE AI Assistant for Faculty. Ask me about your assigned events, participant counts, attendance, certificates, payments, phases, results, or event information.'
-          : 'Hi! I am the NXTURE AI Assistant for Students. Ask me about events, dates, venues, objectives, prizes, certificates, eligibility, rules, registration fees, phases, published results, or your registrations.';
-      return res.json({answer:intro,grounded:true});
-    }
-
-    return res.json({answer:'I could not find that information in the NXTURE website data currently available to you. I do not want to guess or invent an answer. Try asking ‘show upcoming events’, or include an event name such as ‘CodeStorm’ and ask about its date, venue, prizes, rules, eligibility, phases, results, registrations, attendance, or certificates.',grounded:false});
-  } catch (e) {
-    console.error(e);
-    res.status(500).json({message:'The AI assistant could not process your question right now.'});
-  }
+    return res.json({answer:String(result.answer||"I couldn't prepare an answer from the available NXTURE records."),grounded:true,eventId:Number(result.eventId)||selected?.id||null});
+  }catch(e){console.error("NXTURE AI assistant error:",e);res.status(e.status||500).json({message:e.message||"The AI assistant could not process your request right now."});}
 }
+app.post('/api/ai-assistant',auth(),handleAiAssistant);
+app.post('/api/student/ai-assistant',auth('student'),handleAiAssistant);
 
-app.post('/api/ai-assistant', auth(), handleAiAssistant);
-app.post('/api/student/ai-assistant', auth('student'), handleAiAssistant);
 
+
+
+app.get("/api/ai-reports/:reportId",auth(),(req,res)=>{
+  const report=aiReportFiles.get(String(req.params.reportId));
+  if(!report||Number(report.ownerId)!==Number(req.user.id))return res.status(404).json({message:"Report not found or access denied."});
+  const safe=String(report.eventTitle||"event").replace(/[^a-z0-9]+/gi,"-").replace(/^-|-$/g,"").slice(0,70)||"event";
+  res.setHeader("Content-Type",report.format==="docx"?"application/vnd.openxmlformats-officedocument.wordprocessingml.document":"application/pdf");
+  res.setHeader("Content-Disposition","attachment; filename=\"NXTURE-"+safe+"-Report."+report.format+"\"");
+  res.send(report.buffer);
+});
 
 function canManageEvent(user,event){
   if(!user||!event)return false;
