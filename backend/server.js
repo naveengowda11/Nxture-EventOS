@@ -188,26 +188,45 @@ async function initDatabase() {
   await run("INSERT OR IGNORE INTO colleges(name,verified) SELECT DISTINCT college,1 FROM users WHERE college IS NOT NULL AND TRIM(college)<>?", [COLLEGE_NAME]);
   await run("UPDATE events SET participation_type=COALESCE(NULLIF(participation_type,''),'college') WHERE participation_type IS NULL OR TRIM(participation_type)=''");  await run("CREATE TABLE IF NOT EXISTS event_gallery(id INTEGER PRIMARY KEY AUTOINCREMENT,event_id INTEGER NOT NULL,uploaded_by INTEGER NOT NULL,image_url TEXT NOT NULL,caption TEXT NOT NULL DEFAULT '',is_published INTEGER NOT NULL DEFAULT 1,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,FOREIGN KEY(event_id) REFERENCES events(id) ON DELETE CASCADE,FOREIGN KEY(uploaded_by) REFERENCES users(id))");
 
-  // One-time production admin bootstrap. Runs only when the database has no admin.
-  const adminCount = await get("SELECT COUNT(*) AS count FROM users WHERE role='admin'");
-  if (Number(adminCount?.count || 0) === 0) {
-    const bootstrapEmail = String(process.env.BOOTSTRAP_ADMIN_EMAIL || "").trim().toLowerCase();
-    const bootstrapPassword = String(process.env.BOOTSTRAP_ADMIN_PASSWORD || "");
-    const bootstrapFirstName = String(process.env.BOOTSTRAP_ADMIN_FIRST_NAME || "").trim();
-    const bootstrapLastName = String(process.env.BOOTSTRAP_ADMIN_LAST_NAME || "").trim();
-    const bootstrapCollege = String(process.env.BOOTSTRAP_ADMIN_COLLEGE || COLLEGE_NAME).trim() || COLLEGE_NAME;
-    if (bootstrapEmail && bootstrapPassword && bootstrapFirstName && bootstrapLastName) {
-      if (!studentEmailValid(bootstrapEmail) || bootstrapPassword.length < 12) {
-        throw new Error("Admin bootstrap requires a valid email and a password of at least 12 characters.");
-      }
-      const emailInUse = await get("SELECT id,role FROM users WHERE email=?", [bootstrapEmail]);
-      if (emailInUse) throw new Error("Bootstrap admin email is already used by a non-admin account. Choose a different email.");
-      const passwordHash = await bcrypt.hash(bootstrapPassword, 12);
-      await run("INSERT INTO users(first_name,last_name,email,student_id,college,password_hash,role,email_verified) VALUES(?,?,?,NULL,?,?, 'admin',1)",
-        [bootstrapFirstName, bootstrapLastName, bootstrapEmail, bootstrapCollege, passwordHash]);
-      await run("INSERT OR IGNORE INTO colleges(name,verified) VALUES(?,1)", [bootstrapCollege]);
-      console.log("Initial NXTURE admin account created from deployment environment.");
+  // Keep the Render-configured bootstrap administrator synchronized on startup.
+  // This also repairs a stale password when an admin row already exists, without
+  // affecting any additional administrator accounts.
+  const bootstrapEmail = String(process.env.BOOTSTRAP_ADMIN_EMAIL || "").trim().toLowerCase();
+  const bootstrapPassword = String(process.env.BOOTSTRAP_ADMIN_PASSWORD || "");
+  const bootstrapFirstName = String(process.env.BOOTSTRAP_ADMIN_FIRST_NAME || "").trim();
+  const bootstrapLastName = String(process.env.BOOTSTRAP_ADMIN_LAST_NAME || "").trim();
+  const bootstrapCollege = String(process.env.BOOTSTRAP_ADMIN_COLLEGE || COLLEGE_NAME).trim() || COLLEGE_NAME;
+
+  if (bootstrapEmail && bootstrapPassword && bootstrapFirstName && bootstrapLastName) {
+    if (!studentEmailValid(bootstrapEmail) || bootstrapPassword.length < 12) {
+      throw new Error("Admin bootstrap requires a valid email and a password of at least 12 characters.");
+    }
+
+    const emailInUse = await get("SELECT id,role FROM users WHERE email=?", [bootstrapEmail]);
+    const passwordHash = await bcrypt.hash(bootstrapPassword, 12);
+
+    if (emailInUse && emailInUse.role !== "admin") {
+      throw new Error("Bootstrap admin email is already used by a non-admin account. Choose a different email.");
+    }
+
+    if (emailInUse) {
+      await run(
+        "UPDATE users SET first_name=?,last_name=?,college=?,password_hash=?,email_verified=1 WHERE id=? AND role='admin'",
+        [bootstrapFirstName, bootstrapLastName, bootstrapCollege, passwordHash, emailInUse.id]
+      );
+      console.log("Configured NXTURE bootstrap admin synchronized from deployment environment.");
     } else {
+      await run(
+        "INSERT INTO users(first_name,last_name,email,student_id,college,password_hash,role,email_verified) VALUES(?,?,?,NULL,?,?, 'admin',1)",
+        [bootstrapFirstName, bootstrapLastName, bootstrapEmail, bootstrapCollege, passwordHash]
+      );
+      console.log("Initial NXTURE admin account created from deployment environment.");
+    }
+
+    await run("INSERT OR IGNORE INTO colleges(name,verified) VALUES(?,1)", [bootstrapCollege]);
+  } else {
+    const adminCount = await get("SELECT COUNT(*) AS count FROM users WHERE role='admin'");
+    if (Number(adminCount?.count || 0) === 0) {
       console.warn("No admin account exists. Set BOOTSTRAP_ADMIN_EMAIL, BOOTSTRAP_ADMIN_PASSWORD, BOOTSTRAP_ADMIN_FIRST_NAME and BOOTSTRAP_ADMIN_LAST_NAME to create the initial admin.");
     }
   }
