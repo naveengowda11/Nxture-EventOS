@@ -22,6 +22,16 @@ services:
         value: gemini-3.8-flash
       - key: AI_BASE_URL
         value: https://generativelanguage.googleapis.com/v1beta/openai
+      - key: BOOTSTRAP_ADMIN_FIRST_NAME
+        sync: false
+      - key: BOOTSTRAP_ADMIN_LAST_NAME
+        sync: false
+      - key: BOOTSTRAP_ADMIN_EMAIL
+        sync: false
+      - key: BOOTSTRAP_ADMIN_PASSWORD
+        sync: false
+      - key: BOOTSTRAP_ADMIN_COLLEGE
+        value: ATME College of Engineering
     disk:
       name: nxture-data
       mountPath: /var/data
