@@ -135,7 +135,8 @@ const upload = multer({
 });
 
 async function initDatabase() {
-  await run("PRAGMA foreign_keys = ON");
+  // Temporarily disable FK enforcement while rebuilding users for college-scoped student IDs.
+  await run("PRAGMA foreign_keys = OFF");
   const existing = await get("SELECT name,sql FROM sqlite_master WHERE type='table' AND name='users'");
   if (!existing) {
     await run(`CREATE TABLE users(id INTEGER PRIMARY KEY AUTOINCREMENT,first_name TEXT NOT NULL,last_name TEXT NOT NULL,email TEXT NOT NULL UNIQUE,student_id TEXT UNIQUE,college TEXT NOT NULL,department TEXT,year INTEGER,designation TEXT,password_hash TEXT NOT NULL,role TEXT NOT NULL CHECK(role IN ('student','faculty','admin')),email_verified INTEGER NOT NULL DEFAULT 0,otp_hash TEXT,otp_expires_at TEXT,otp_attempts INTEGER NOT NULL DEFAULT 0,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)`);
@@ -148,6 +149,15 @@ async function initDatabase() {
       await run("DROP TABLE users"); await run("ALTER TABLE users_new RENAME TO users");
     }
   }
+  // Student IDs are issued independently by each institution, so uniqueness is scoped to college.
+  const currentUsersSchema = await get("SELECT sql FROM sqlite_master WHERE type='table' AND name='users'");
+  if (currentUsersSchema?.sql && /student_id\s+TEXT\s+UNIQUE/i.test(currentUsersSchema.sql)) {
+    await run("CREATE TABLE users_rebuilt(id INTEGER PRIMARY KEY AUTOINCREMENT,first_name TEXT NOT NULL,last_name TEXT NOT NULL,email TEXT NOT NULL UNIQUE,student_id TEXT,college TEXT NOT NULL,department TEXT,year INTEGER,designation TEXT,password_hash TEXT NOT NULL,role TEXT NOT NULL CHECK(role IN ('student','faculty','admin')),email_verified INTEGER NOT NULL DEFAULT 0,otp_hash TEXT,otp_expires_at TEXT,otp_attempts INTEGER NOT NULL DEFAULT 0,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,UNIQUE(student_id,college))");
+    await run("INSERT INTO users_rebuilt(id,first_name,last_name,email,student_id,college,department,year,designation,password_hash,role,email_verified,otp_hash,otp_expires_at,otp_attempts,created_at) SELECT id,first_name,last_name,email,student_id,college,department,year,designation,password_hash,role,email_verified,otp_hash,otp_expires_at,otp_attempts,created_at FROM users");
+    await run("DROP TABLE users");
+    await run("ALTER TABLE users_rebuilt RENAME TO users");
+  }
+  await run("PRAGMA foreign_keys = ON");
   const eventTable = await get("SELECT name FROM sqlite_master WHERE type='table' AND name='events'");
   if (!eventTable) await run(`CREATE TABLE events(id INTEGER PRIMARY KEY AUTOINCREMENT,college TEXT NOT NULL,title TEXT NOT NULL,category TEXT NOT NULL,description TEXT NOT NULL,date TEXT NOT NULL,time TEXT NOT NULL,venue TEXT NOT NULL,capacity INTEGER,registration_start TEXT,registration_end TEXT,image_url TEXT,is_paid INTEGER NOT NULL DEFAULT 0,registration_fee REAL NOT NULL DEFAULT 0,payment_qr_url TEXT,responsible_faculty_id INTEGER,status TEXT NOT NULL DEFAULT 'published',created_by INTEGER NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,FOREIGN KEY(created_by) REFERENCES users(id),FOREIGN KEY(responsible_faculty_id) REFERENCES users(id))`);
   else {
