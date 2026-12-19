@@ -16,6 +16,12 @@ services:
         value: /var/data/uploads
       - key: JWT_SECRET
         generateValue: true
+      - key: AI_API_KEY
+        sync: false
+      - key: AI_MODEL
+        value: gpt-4o-mini
+      - key: AI_BASE_URL
+        value: https://api.openai.com/v1
     disk:
       name: nxture-data
       mountPath: /var/data
