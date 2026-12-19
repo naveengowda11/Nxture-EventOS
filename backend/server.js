@@ -337,9 +337,9 @@ function aiFindEvent(query,events,contextEventId){
 const aiReportFiles=new Map();
 function aiSafeHistory(history){return Array.isArray(history)?history.slice(-12).filter(m=>m&&["user","assistant"].includes(m.role)&&typeof m.content==="string").map(m=>({role:m.role,content:m.content.slice(0,1600)})):[];}
 function aiDate(value){if(!value)return "Not provided";const d=new Date(value);return Number.isNaN(d.getTime())?String(value):d.toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"});}
-async function callNxtureAI(query,history,role,events,selectedEvent,eventDetails){
+async function callNxtureAI(query,history,role,events,selectedEvent,eventDetails,studentRegistrations){
   if(!process.env.AI_API_KEY){const e=new Error("Conversational AI is not configured. Add AI_API_KEY and AI_MODEL to backend/.env and your hosting environment, then restart the server.");e.status=503;throw e;}
-  const context=selectedEvent?{selectedEvent:Object.assign({},selectedEvent,{phases:eventDetails.phases,metrics:eventDetails.metrics}),otherEvents:events.filter(x=>Number(x.id)!==Number(selectedEvent.id)).map(x=>({id:x.id,title:x.title,date:x.date,venue:x.venue,status:x.status}))}:{availableEvents:events.map(x=>({id:x.id,title:x.title,date:x.date,venue:x.venue,status:x.status,category:x.category,description:x.description}))};
+  const context=selectedEvent?{selectedEvent:Object.assign({},selectedEvent,{phases:eventDetails.phases,metrics:eventDetails.metrics}),otherEvents:events.filter(x=>Number(x.id)!==Number(selectedEvent.id)).map(x=>({id:x.id,title:x.title,date:x.date,venue:x.venue,status:x.status})),studentRegistrations:studentRegistrations||[]}:{availableEvents:events.map(x=>({id:x.id,title:x.title,date:x.date,venue:x.venue,status:x.status,category:x.category,description:x.description})),studentRegistrations:studentRegistrations||[]};
   const system="You are NXTURE's conversational campus event assistant. Answer naturally, not as a keyword matcher. Use conversation history to resolve short follow-ups such as 'date', 'where?' and 'what about prizes?'. Use ONLY the supplied authorized NXTURE database context. Never invent missing data. If a value is absent, say it has not been recorded. If the user asks to create, prepare, export or generate a report/document, return action='report'. Use format='pdf' for PDF and format='docx' for Word/document (default PDF). For reports, write a substantial structured reportMarkdown grounded in the data. Otherwise return action='answer'. Return ONLY valid JSON with keys action, answer, format, reportTitle, reportMarkdown, eventId.";
   const messages=[{role:"system",content:system}].concat(history,[{role:"user",content:"Current request: "+query+"\nAuthenticated role: "+role+"\nAuthorized NXTURE data (JSON):\n"+JSON.stringify(context)}]);
   const base=(process.env.AI_BASE_URL||"https://api.openai.com/v1").replace(/\/+$/,"");
@@ -393,17 +393,19 @@ async function handleAiAssistant(req,res){
     const query=String(req.body.query||"").trim(),contextEventId=Number(req.body.contextEventId)||null,role=req.user.role;
     if(!query)return res.status(400).json({message:"Ask a question about NXTURE."});
     if(query.length>1200)return res.status(400).json({message:"Please keep your message below 1,200 characters."});
-    let events=[];
-    if(role==="student")events=await all(eventSelect()+" WHERE COALESCE(e.status,'published') IN ('published','live','completed') AND (LOWER(REPLACE(COALESCE(e.participation_type,'college'),'-','_')) IN ('inter_college','open') OR LOWER(TRIM(e.college))=LOWER(TRIM(?))) ORDER BY datetime(e.date||' '||e.time) ASC",[req.user.college]);
-    else if(role==="faculty")events=await all(eventSelect()+" WHERE e.responsible_faculty_id=? ORDER BY datetime(e.date||' '||e.time) ASC",[req.user.id]);
+    let events=[],studentRegistrations=[];
+    if(role==="student"){
+      events=await all(eventSelect()+" WHERE COALESCE(e.status,'published') IN ('published','live','completed') AND (LOWER(REPLACE(COALESCE(e.participation_type,'college'),'-','_')) IN ('inter_college','open') OR LOWER(TRIM(e.college))=LOWER(TRIM(?))) ORDER BY datetime(e.date||' '||e.time) ASC",[req.user.college]);
+      studentRegistrations=await all("SELECT r.status,r.payment_status AS paymentStatus,e.id AS eventId,e.title AS eventTitle,e.date,e.time,e.venue FROM registrations r JOIN events e ON e.id=r.event_id WHERE r.student_id=? ORDER BY r.registered_at DESC",[req.user.id]);
+    }else if(role==="faculty")events=await all(eventSelect()+" WHERE e.responsible_faculty_id=? ORDER BY datetime(e.date||' '||e.time) ASC",[req.user.id]);
     else if(role==="admin")events=await all(eventSelect()+" WHERE e.college=? ORDER BY datetime(e.date||' '||e.time) ASC",[req.user.college]);
     const selected=aiFindEvent(query,events,contextEventId)||(events.length===1?events[0]:null);
     const details=selected?await getEventReportData(selected.id):null;
-    const result=await callNxtureAI(query,aiSafeHistory(req.body.history),role,events,selected,details);
+    const result=await callNxtureAI(query,aiSafeHistory(req.body.history),role,events,selected,details,studentRegistrations);
     if(result.action==="report"){
       if(!["admin","faculty"].includes(role))return res.status(403).json({answer:"Only an administrator or the faculty member responsible for the event can generate its full report."});
       if(!selected||!details)return res.json({answer:"Which event should I prepare the report for? Please mention its title."});
-      const format=String(result.format||(/docx|word|document/.test(query.toLowerCase())?"docx":"pdf")).toLowerCase()==="docx"?"docx":"pdf";
+      const format=/docx|word|document/.test(query.toLowerCase())?"docx":"pdf";
       const buffer=await buildAiReport(details,result,format),id=crypto.randomUUID();
       aiReportFiles.set(id,{buffer,ownerId:req.user.id,format,eventTitle:selected.title});
       return res.json({answer:result.answer||"I've prepared the "+format.toUpperCase()+" report for "+selected.title+" using its NXTURE records.",grounded:true,eventId:selected.id,eventTitle:selected.title,reportUrl:"/api/ai-reports/"+id,reportFormat:format});
