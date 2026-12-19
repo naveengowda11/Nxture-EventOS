@@ -37,7 +37,8 @@ Initially configured for **ATME College of Engineering**, the platform also supp
 - Review registration and payment-reference status.
 - Track attendance, certificates, and in-app notifications.
 - View event phase updates and published results.
-- Use the NXTURE AI Assistant to ask questions based on information available in the application.
+- Use the conversational NXTURE AI Assistant with recent chat context and answers grounded in authorized event records.
+- Ask the assistant to generate event reports as PDF or Word documents using the event database, including full participant and outcome details.
 
 ### Event management
 
@@ -222,6 +223,9 @@ JWT_SECRET=replace_with_a_long_random_secret
 EMAIL_SERVICE=gmail
 EMAIL_USER=your_email_address
 EMAIL_PASS=your_email_app_password
+AI_API_KEY=your_ai_provider_api_key
+AI_MODEL=gpt-4o-mini
+AI_BASE_URL=https://api.openai.com/v1
 ```
 
 | Variable | Description |
@@ -231,8 +235,11 @@ EMAIL_PASS=your_email_app_password
 | `EMAIL_SERVICE` | Nodemailer email service. The backend defaults to Gmail when this is not set. |
 | `EMAIL_USER` | Email account used to send OTP and application emails. |
 | `EMAIL_PASS` | Email account app password or configured email credential. |
+| `AI_API_KEY` | API key for the conversational AI provider. Required for AI chat and AI-authored reports. |
+| `AI_MODEL` | Model name supported by the configured provider. Defaults to `gpt-4o-mini`. |
+| `AI_BASE_URL` | OpenAI-compatible API base URL. Defaults to `https://api.openai.com/v1`. |
 
-Email credentials are required for the email OTP workflows. For Gmail, use an app password where applicable. Never commit `.env` or publish email credentials.
+Email credentials are required for the email OTP workflows. For Gmail, use an app password where applicable. AI credentials are required for the conversational assistant and report generation. Add these variables to both local `backend/.env` and your hosting provider's environment settings. Never commit `.env` or publish credentials.
 
 ## Creating the First Admin
 
@@ -291,7 +298,7 @@ Keep the admin credentials private. Do not put real passwords in source code, sc
 - Admins can upload, publish/hide, and delete photos for events belonging to their college.
 - Faculty can perform the same actions only for events assigned to them.
 - Students can view published photos for events available to their participation scope; they cannot upload, change, or delete gallery content.
-- Admins and assigned faculty can download a PDF report from the dashboard gallery section or ask their role-specific assistant to generate one. It uses recorded event data and labels missing information rather than inventing it.
+- Admins and assigned faculty generate PDF or Word event reports by asking their role-specific AI assistant. Reports are built from the selected event's database records; report downloads are not part of the photo gallery.
 - Gallery images use the configured `UPLOAD_DIR`. On Render, keep this on the persistent disk mount (`/var/data/uploads`) or replace local storage with a durable object-storage provider before scaling to multiple instances.
 
 ## API Overview
@@ -307,7 +314,7 @@ The backend exposes REST-style endpoints under `/api`.
 | Student | `GET /api/student/dashboard`, `GET /api/student/notifications`, `POST /api/student/notifications/read` |
 | Faculty | `GET /api/faculty/dashboard`, `POST /api/faculty/events/:eventId/attendance`, `POST /api/faculty/scan-qr`, `POST /api/faculty/events/:eventId/certificate` |
 | Certificates | `GET /api/certificates/verify/:code` |
-| Assistant | `POST /api/ai-assistant`, `POST /api/student/ai-assistant` |
+| Assistant | `POST /api/ai-assistant`, `POST /api/student/ai-assistant`, `GET /api/ai-reports/:reportId` |
 | Event gallery | `GET/POST /api/events/:eventId/gallery`, `PATCH/DELETE /api/events/:eventId/gallery/:photoId` |
 | PDF reports | `GET /api/reports/events/:eventId.pdf` (admin or assigned faculty only) |
 | Health check | `GET /api/health` |
