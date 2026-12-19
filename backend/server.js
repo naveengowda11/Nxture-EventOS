@@ -489,7 +489,7 @@ function canManageEvent(user,event){
 }
 app.get("/api/events/:eventId/gallery",auth(),async(req,res)=>{
   try{
-    const event=await get("SELECT id,college,status,responsible_faculty_id FROM events WHERE id=?",[Number(req.params.eventId)]);
+    const event=await get("SELECT id,college,status,responsible_faculty_id,participation_type FROM events WHERE id=?",[Number(req.params.eventId)]);
     if(!event)return res.status(404).json({message:"Event not found."});
     if(req.user.role==="student"){
       const sameCollege=String(event.college).toLowerCase()===String(req.user.college).toLowerCase();const participation=String(event.participation_type||"college").toLowerCase().replace(/-/g,"_");if(!["published","live","completed"].includes(String(event.status||"published"))||(!sameCollege&&!["inter_college","open"].includes(participation)))return res.status(404).json({message:"Gallery not available."});
