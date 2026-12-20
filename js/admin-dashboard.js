@@ -547,4 +547,5 @@ const initialSection = window.location.hash.replace("#", "");
 showSection(initialSection || "overview", false);
 togglePaymentFields();
 populateFacultySelect();
+loadAdminProfile();
 loadAdminData();
