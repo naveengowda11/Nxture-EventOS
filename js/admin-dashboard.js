@@ -108,6 +108,7 @@ function updateOverview() {
   document.getElementById("total-events").textContent = state.events.length;
   document.getElementById("total-registrations").textContent = state.registrations.length;
   document.getElementById("total-students").textContent = state.students.length;
+  document.getElementById("total-faculties").textContent = state.faculty.length;
   document.getElementById("upcoming-events").textContent = upcoming;
   document.getElementById("total-attendance").textContent = state.analytics.attendanceCount ?? 0;
   document.getElementById("total-certificates").textContent = state.analytics.certificateCount ?? 0;
@@ -306,15 +307,17 @@ function renderFaculty() {
 
   container.innerHTML = `
     <table class="table">
-      <thead><tr><th>NAME</th><th>EMAIL</th><th>DEPARTMENT</th><th>DESIGNATION</th><th>STATUS</th></tr></thead>
+      <thead><tr><th>FACULTY ID</th><th>NAME</th><th>EMAIL / LOGIN ID</th><th>DEPARTMENT</th><th>DESIGNATION</th><th>STATUS</th><th>ACCOUNT</th></tr></thead>
       <tbody>
         ${faculty.map(member => `
           <tr>
+            <td><strong>#${Number(member.id)}</strong></td>
             <td><strong>${escapeHtml(`${member.firstName || ""} ${member.lastName || ""}`.trim() || "—")}</strong></td>
             <td>${escapeHtml(member.email || "—")}</td>
             <td>${escapeHtml(member.department || "—")}</td>
             <td>${escapeHtml(member.designation || "—")}</td>
             <td><span class="badge">${member.emailVerified ? "Active" : "Inactive"}</span></td>
+            <td><button class="secondary-button" type="button" onclick="resetFacultyPassword(${Number(member.id)})">Reset password</button></td>
           </tr>
         `).join("")}
       </tbody>
@@ -322,6 +325,7 @@ function renderFaculty() {
   `;
 }
 
+async function resetFacultyPassword(facultyId){const member=state.faculty.find(x=>Number(x.id)===Number(facultyId));if(!member)return;const password=window.prompt("Set a new password (minimum 8 characters) for "+member.email+". The old password cannot be viewed.");if(password===null)return;if(password.length<8){showToast("Password must contain at least 8 characters.");return;}if(!window.confirm("Reset the password for "+member.email+"?"))return;try{const response=await fetch(`/api/admin/faculty/${Number(facultyId)}/password`,{method:"PUT",headers:{"Content-Type":"application/json",Authorization:"Bearer "+localStorage.getItem("nxture_token")},body:JSON.stringify({password})});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.message||"Unable to reset faculty password.");showToast(data.message||"Faculty password reset.");}catch(error){showToast(error.message);}}
 function renderStudents() {
   const container = document.getElementById("students-table");
   const search = document.getElementById("student-search").value.trim().toLowerCase();
