@@ -77,11 +77,16 @@ function renderStats() {
   const attended = state.attendance.length;
   const certificates = state.certificates.length;
 
-  // Upcoming events are based on real event data returned by the backend.
-  // With no backend data, this remains zero instead of inventing events.
+  // Count events scheduled today or later. Comparing calendar days avoids
+  // treating an event dated today as already past just because its time is earlier.
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
   const upcoming = state.events.filter((event) => {
     if (!event?.date) return false;
-    return new Date(event.date) >= new Date();
+    const eventDate = new Date(event.date);
+    if (Number.isNaN(eventDate.getTime())) return false;
+    eventDate.setHours(0, 0, 0, 0);
+    return eventDate >= today;
   }).length;
 
   elements.registeredCount.textContent = registered;
