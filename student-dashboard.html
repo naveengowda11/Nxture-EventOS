@@ -11,7 +11,33 @@
   <link rel="stylesheet" href="css/student-dashboard.css">
   <link rel="stylesheet" href="css/nxture-theme.css">
   <link rel="stylesheet" href="css/nxture-dashboard.css">
-</head>
+<style id="nxture-student-contrast-fix">
+:root{--text:#f4eee5;--muted:#c0b7ad;--line:rgba(244,238,231,.16);--surface:#141311;--background:#090909;--soft:#1c1916}
+body,.app-shell,.main-content,.dashboard-content{background:#090909!important;color:#f4eee5!important}
+.topbar,.panel,.stat-card,.event-card,.content-card,.table-container,.student-recommendations,.student-feedback-panel,#student-certificates-panel{background:#141311!important;color:#f4eee5!important;border-color:rgba(244,238,231,.16)!important}
+.topbar{border-bottom:1px solid rgba(244,238,231,.16)!important}
+.topbar-title h1,.topbar-title h2,.panel h2,.panel h3,.panel h4,.event-card h4,.stat-card strong,.profile-name,.section-heading h2,.section-heading h3{color:#fff4e8!important}
+p,.panel p,.event-card p,.stat-card small,.stat-card span,.profile-label,.event-meta,.empty-state,.helper-text,.muted{color:#c0b7ad!important}
+.section-label,.topbar-title>span{color:#ffb45e!important}
+.event-card,.stat-card{box-shadow:0 14px 36px rgba(0,0,0,.24)!important}
+.event-card:hover{border-color:rgba(237,112,40,.55)!important}
+.event-category,.paid-tag{background:rgba(237,112,40,.15)!important;color:#ffc58e!important;border:1px solid rgba(237,112,40,.28)!important}
+.event-date,.event-meta span{color:#d7c9bb!important}
+.event-modal-card,.qr-modal-card{background:#171512!important;color:#f4eee5!important;border:1px solid rgba(244,238,231,.18)!important}
+.event-modal-card h2,.event-modal-card h3,.qr-modal-card h3{color:#fff4e8!important}
+.event-modal-card p,.qr-modal-card p,.event-modal-card label,.event-modal-card small{color:#d0c5b9!important}
+.event-modal-card input,.event-modal-card select,.event-modal-card textarea,.feedback-form select,.feedback-form textarea{background:#100f0d!important;color:#f4eee5!important;border-color:rgba(244,238,231,.22)!important}
+.event-modal-card input::placeholder,.event-modal-card textarea::placeholder{color:#a99f95!important}
+.table,.table td,.table th{color:#eee6dc!important;border-color:rgba(244,238,231,.13)!important}
+.table th{background:#211a14!important;color:#ffcf9c!important}
+.table td{background:#141311!important}
+.empty-state{background:#171512!important;border-color:rgba(244,238,231,.2)!important}
+.sidebar{background:linear-gradient(160deg,#090909,#18120e)!important;border-right:1px solid rgba(244,238,231,.15)!important}
+.sidebar .brand strong,.sidebar .nav-item{color:#f4eee5!important}
+.sidebar .brand small,.sidebar .sidebar-label{color:#c0b7ad!important}
+.sidebar .nav-item.active{background:rgba(237,112,40,.17)!important;color:#fff!important}
+@media(max-width:900px){.main-content{width:100%!important;margin-left:0!important}.topbar{padding:16px 20px!important}.dashboard-content{padding:20px!important}}
+</style></head>
 <body>
   <div class="app-shell">
     <aside class="sidebar" id="sidebar">
