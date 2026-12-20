@@ -117,6 +117,7 @@ function openEventModal(id){
   ].filter(x=>x[1]);
   document.getElementById("student-modal-info").innerHTML=info.length?info.map(([title,text])=>`<div class="event-info-card"><h4>${escapeHtml(title)}</h4><p>${escapeHtml(text)}</p></div>`).join(""):"";
   renderStudentPhases(Array.isArray(event.phases)?event.phases:[]);
+  const teamMode=event.registrationMode==="team";const teamPanel=document.getElementById("student-team-registration"),createTeamButton=document.getElementById("student-team-create"),individualButton=document.getElementById("student-modal-register");teamPanel.hidden=!teamMode;individualButton.hidden=teamMode;createTeamButton.hidden=!teamMode;document.getElementById("student-team-content").innerHTML="";document.getElementById("student-team-search-area").hidden=true;if(teamMode)loadEventTeam(event.id);
   const submissionPanel=document.getElementById("student-phase-submission"),phaseSelect=document.getElementById("student-submission-phase"),registered=state.registrations.some(r=>String(r.eventId)===String(event.id));
   const activePhases=(event.phases||[]).filter(p=>p.status==="active"||p.status==="upcoming");
   submissionPanel.hidden=!registered||!activePhases.length;
@@ -238,6 +239,7 @@ async function loadDashboardData() {
     renderEvents();
     renderRegistrations();
     renderCertificates();
+    loadTeamInvitations();
   } catch {
     // Keep zero/empty values. Never replace unavailable data with dummy data.
     state.events = [];
@@ -249,12 +251,15 @@ async function loadDashboardData() {
     renderEvents();
     renderRegistrations();
     renderCertificates();
+    loadTeamInvitations();
   }
 }
 
 document.getElementById("student-modal-close").addEventListener("click",closeEventModal);
 document.getElementById("student-modal-cancel").addEventListener("click",closeEventModal);
 document.getElementById("student-modal-register").addEventListener("click",registerCurrentEvent);
+document.getElementById("student-team-create").addEventListener("click",createEventTeam);
+document.getElementById("student-team-search").addEventListener("input",searchTeamStudents);
 document.getElementById("student-event-modal").addEventListener("click",e=>{if(e.target.id==="student-event-modal")closeEventModal();});
 document.getElementById("student-qr-close").addEventListener("click",closeRegistrationQr);
 document.getElementById("student-qr-close-action").addEventListener("click",closeRegistrationQr);
@@ -265,6 +270,14 @@ document.getElementById("logout-button").addEventListener("click", () => {
   localStorage.removeItem("nxture_user");
   window.location.href = "login.html";
 });
+
+
+async function teamApi(url,options={}){const response=await fetch(url,{...options,headers:{...(options.body instanceof FormData?{}:{"Content-Type":"application/json"}),Authorization:"Bearer "+localStorage.getItem("nxture_token"),...(options.headers||{})}});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.message||"Team request failed.");return data;}
+async function createEventTeam(){if(!currentEvent)return;const button=document.getElementById("student-team-create");button.disabled=true;try{const data=await teamApi("/api/student/events/"+currentEvent.id+"/teams",{method:"POST",body:JSON.stringify({})});showToast(data.message);await loadEventTeam(currentEvent.id);}catch(e){showToast(e.message);}finally{button.disabled=false;}}
+async function loadEventTeam(eventId){const box=document.getElementById("student-team-content");try{const data=await teamApi("/api/student/events/"+eventId+"/team");if(!data.team){box.innerHTML="<p>You are not part of a team for this event yet. Create one to become captain.</p>";document.getElementById("student-team-create").hidden=false;return;}const isCaptain=Number(data.team.captainId)===Number(state.user?.id);const accepted=data.members.filter(m=>m.status==="accepted"),pending=data.members.filter(m=>m.status==="invited");box.innerHTML="<div><strong>Team #"+data.team.id+"</strong> · "+accepted.length+"/"+(currentEvent.teamSize||4)+" members accepted</div><ul>"+data.members.map(m=>"<li>"+escapeHtml((m.firstName||"")+" "+(m.lastName||""))+" — "+escapeHtml(m.role==="captain"?"Captain":m.status)+"</li>").join("")+"</ul>"+(isCaptain&&data.team.status==="forming"?"<button type='button' id='student-team-add-member' class='secondary-button'>＋ Invite members</button>":"")+(pending.length?"<p>"+pending.length+" invitation(s) awaiting response.</p>":"");document.getElementById("student-team-create").hidden=true;const add=document.getElementById("student-team-add-member");if(add)add.onclick=()=>{document.getElementById("student-team-search-area").hidden=false;document.getElementById("student-team-search").focus();};}catch(e){box.textContent=e.message;}}
+let teamSearchTimer=null;
+async function searchTeamStudents(){const input=document.getElementById("student-team-search"),box=document.getElementById("student-team-search-results"),q=input.value.trim();if(q.length<2){box.innerHTML="";return;}try{const data=await teamApi("/api/student/team-directory?q="+encodeURIComponent(q));box.innerHTML=data.students.length?data.students.map(s=>"<div style='display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #555'><span>"+escapeHtml(s.firstName+" "+s.lastName)+" · "+escapeHtml(s.studentId||s.email)+"</span><button type='button' data-student-id='"+Number(s.id)+"'>Invite</button></div>").join(""):"<p>No verified students found.</p>";box.querySelectorAll("[data-student-id]").forEach(btn=>btn.onclick=async()=>{try{const data=await teamApi("/api/student/teams/"+(await teamApi("/api/student/events/"+currentEvent.id+"/team")).team.id+"/invitations",{method:"POST",body:JSON.stringify({studentId:Number(btn.dataset.studentId)})});showToast(data.message);btn.disabled=true;btn.textContent="Invited";await loadEventTeam(currentEvent.id);}catch(e){showToast(e.message);}});}catch(e){box.textContent=e.message;}}
+async function loadTeamInvitations(){const box=document.getElementById("team-invitations-list");if(!box)return;try{const data=await teamApi("/api/student/team-invitations");box.innerHTML=data.invitations.length?data.invitations.map(i=>"<div style='display:flex;justify-content:space-between;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid rgba(255,255,255,.12)'><div><strong>"+escapeHtml(i.eventTitle)+"</strong><p>Invited by "+escapeHtml(i.captainName)+" ("+escapeHtml(i.captainEmail)+")</p></div><div><button type='button' data-invite='"+i.invitationId+"' data-action='accept'>Accept</button> <button type='button' data-invite='"+i.invitationId+"' data-action='decline'>Decline</button></div></div>").join(""):"<p>No pending invitations.</p>";box.querySelectorAll("[data-invite]").forEach(btn=>btn.onclick=async()=>{try{const data=await teamApi("/api/student/team-invitations/"+btn.dataset.invite+"/respond",{method:"POST",body:JSON.stringify({action:btn.dataset.action})});showToast(data.message);loadTeamInvitations();if(currentEvent)loadEventTeam(currentEvent.id);}catch(e){showToast(e.message);}});}catch(e){box.textContent=e.message;}}
 
 function renderNotifications() {
   let panel = document.getElementById("notifications-panel");
