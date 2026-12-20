@@ -77,16 +77,11 @@ function renderStats() {
   const attended = state.attendance.length;
   const certificates = state.certificates.length;
 
-  // Count events scheduled today or later. Comparing calendar days avoids
-  // treating an event dated today as already past just because its time is earlier.
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
+  // Upcoming events are based on real event data returned by the backend.
+  // With no backend data, this remains zero instead of inventing events.
   const upcoming = state.events.filter((event) => {
     if (!event?.date) return false;
-    const eventDate = new Date(event.date);
-    if (Number.isNaN(eventDate.getTime())) return false;
-    eventDate.setHours(0, 0, 0, 0);
-    return eventDate >= today;
+    return new Date(event.date) >= new Date();
   }).length;
 
   elements.registeredCount.textContent = registered;
@@ -105,7 +100,7 @@ function renderEvents() {
     return (!searchTerm || searchable.includes(searchTerm)) && (filter === "all" || String(event.category||"").toLowerCase() === filter);
   });
   if (!filtered.length) { elements.eventsGrid.innerHTML=`<div class="empty-state"><div class="empty-state-icon">+</div><h4>No upcoming events</h4><p>Events available to you, including inter-college events, will appear here once they are published.</p></div>`; return; }
-  elements.eventsGrid.innerHTML=filtered.map(event=>`<article class="event-card">${event.imageUrl?`<img class="event-poster" src="${escapeHtml(event.imageUrl)}" alt="${escapeHtml(event.title||"Event")}">`:""}<div class="event-card-top"><span class="event-category">${escapeHtml(event.category||"Event")}</span><span class="event-date">${formatDate(event.date)}</span></div><div class="event-organizer-line">${escapeHtml(event.college||"Organizer")} · ${escapeHtml(String(event.participationType||"college").toLowerCase().replaceAll("-","_")==="inter_college"?"Inter-college":String(event.participationType||"college").toLowerCase().replaceAll("-","_")==="open"?"Open to all colleges":"College event")}<br><span class="event-faculty-line">Faculty: ${escapeHtml(event.responsibleFacultyName||"Not assigned")}</span></div><h4>${escapeHtml(event.title||"Untitled event")}</h4><p>${escapeHtml(event.description||"No event description available.")}</p><div class="event-meta"><span>⌖ ${escapeHtml(event.venue||"Venue unavailable")}</span><span>◷ ${escapeHtml(event.time||"Time unavailable")}</span></div><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0">${event.isPaid?`<span class="paid-tag">₹${escapeHtml(event.registrationFee)} registration</span>`:`<span class="paid-tag" style="background:#eef7f4;color:#16796b">Free</span>`}<span style="font-size:12px;color:#778681">${Number(event.registrationCount||0)}${event.capacity?` / ${event.capacity}`:""} registered</span></div><button class="event-register" data-event-id="${escapeHtml(String(event.id))}">View & Register →</button></article>`).join("");
+  elements.eventsGrid.innerHTML=filtered.map(event=>`<article class="event-card">${event.imageUrl?`<img class="event-poster" src="${escapeHtml(event.imageUrl)}" alt="${escapeHtml(event.title||"Event")}">`:""}<div class="event-card-top"><span class="event-category">${escapeHtml(event.category||"Event")}</span><span class="event-date">${formatDate(event.date)}</span></div><div style="font-size:12px;color:#6d7b76;margin-top:5px">${escapeHtml(event.college||"Organizer")} · ${escapeHtml(String(event.participationType||"college").toLowerCase().replaceAll("-","_")==="inter_college"?"Inter-college":String(event.participationType||"college").toLowerCase().replaceAll("-","_")==="open"?"Open to all colleges":"College event")}</div><h4>${escapeHtml(event.title||"Untitled event")}</h4><p>${escapeHtml(event.description||"No event description available.")}</p><div class="event-meta"><span>⌖ ${escapeHtml(event.venue||"Venue unavailable")}</span><span>◷ ${escapeHtml(event.time||"Time unavailable")}</span></div><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0">${event.isPaid?`<span class="paid-tag">₹${escapeHtml(event.registrationFee)} registration</span>`:`<span class="paid-tag" style="background:#eef7f4;color:#16796b">Free</span>`}<span style="font-size:12px;color:#778681">${Number(event.registrationCount||0)}${event.capacity?` / ${event.capacity}`:""} registered</span></div><button class="event-register" data-event-id="${escapeHtml(String(event.id))}">View & Register →</button></article>`).join("");
   elements.eventsGrid.querySelectorAll(".event-register").forEach(button=>button.addEventListener("click",()=>openEventModal(button.dataset.eventId)));
 }
 
