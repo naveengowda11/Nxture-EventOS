@@ -117,6 +117,12 @@ function openEventModal(id){
   ].filter(x=>x[1]);
   document.getElementById("student-modal-info").innerHTML=info.length?info.map(([title,text])=>`<div class="event-info-card"><h4>${escapeHtml(title)}</h4><p>${escapeHtml(text)}</p></div>`).join(""):"";
   renderStudentPhases(Array.isArray(event.phases)?event.phases:[]);
+  const submissionPanel=document.getElementById("student-phase-submission"),phaseSelect=document.getElementById("student-submission-phase"),registered=state.registrations.some(r=>String(r.eventId)===String(event.id));
+  const activePhases=(event.phases||[]).filter(p=>p.status==="active"||p.status==="upcoming");
+  submissionPanel.hidden=!registered||!activePhases.length;
+  phaseSelect.innerHTML=activePhases.map(p=>`<option value="${p.id}">${escapeHtml(p.phaseName)}</option>`).join("");
+  document.getElementById("student-submission-message").textContent="";
+  document.getElementById("student-phase-submission-form").onsubmit=async ev=>{ev.preventDefault();const file=document.getElementById("student-submission-file").files[0];if(!file)return;const body=new FormData();body.append("submission",file);body.append("notes",document.getElementById("student-submission-notes").value);const msg=document.getElementById("student-submission-message");msg.textContent="Uploading…";try{const response=await fetch(`/api/student/events/${event.id}/phases/${phaseSelect.value}/submissions`,{method:"POST",headers:{Authorization:"Bearer "+localStorage.getItem("nxture_token")},body});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.message||"Unable to submit work.");msg.textContent=data.message||"Submission uploaded.";ev.currentTarget.reset();}catch(error){msg.textContent=error.message;}};
   const paymentBox=document.getElementById("student-payment-box"), ref=document.getElementById("student-payment-reference"), qr=document.getElementById("student-payment-qr");
   ref.value=""; document.getElementById("student-modal-message").textContent="";
   if(event.isPaid){paymentBox.hidden=false;document.getElementById("student-payment-fee").textContent=`Registration fee: ₹${event.registrationFee}`;qr.src=event.paymentQrUrl||"";qr.hidden=!event.paymentQrUrl;}else paymentBox.hidden=true;
