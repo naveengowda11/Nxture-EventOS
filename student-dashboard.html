@@ -164,6 +164,8 @@ p,.panel p,.event-card p,.stat-card small,.stat-card span,.profile-label,.event-
 
         <section class="panel student-recommendations" id="recommendations-panel"><div class="panel-heading"><div><span class="section-label">DISCOVER MORE</span><h3>Recommended for you</h3><p>Suggestions based on the event categories available on your campus.</p></div></div><div class="ai-empty"><div class="ai-empty-icon">✦</div><strong>Explore events that match your interests.</strong><p>Browse upcoming campus events and use the category filters to find your next opportunity.</p></div></section>
 
+        <section class="panel" id="team-invitations-panel" style="margin-bottom:22px"><div class="panel-heading"><div><span class="section-label">TEAM PARTICIPATION</span><h3>Team invitations</h3><p>Accept or decline invitations to join event teams.</p></div></div><div id="team-invitations-list"><p>No pending invitations.</p></div></section>
+
         <section class="content-grid">
           <div class="main-column">
             <section class="panel" id="events">
@@ -298,7 +300,8 @@ p,.panel p,.event-card p,.stat-card small,.stat-card span,.profile-label,.event-
         <input id="student-payment-reference" type="text" placeholder="Enter the number shown after payment">
         <small>Pay using the QR above, then enter the transaction/UTR reference. Payment verification can be reviewed by the college.</small>
       </div>
-      <div class="event-modal-actions"><button class="secondary-button" id="student-modal-cancel" type="button">Close</button><button class="primary-button" id="student-modal-register" type="button">Register for Event →</button></div>
+      <div id="student-team-registration" class="event-phase-section" hidden><div class="section-label">TEAM REGISTRATION</div><p id="student-team-hint">Create a team as captain, then invite registered NXTURE students.</p><div id="student-team-content"></div><div id="student-team-search-area" hidden><label for="student-team-search">Find a student</label><input id="student-team-search" type="search" placeholder="Search name, email or student ID"><div id="student-team-search-results"></div></div></div>
+      <div class="event-modal-actions"><button class="secondary-button" id="student-modal-cancel" type="button">Close</button><button class="primary-button" id="student-modal-register" type="button">Register for Event →</button><button class="primary-button" id="student-team-create" type="button" hidden>Create Team →</button></div>
       <div class="modal-message" id="student-modal-message"></div>
     </div>
   </div>
