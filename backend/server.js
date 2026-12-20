@@ -498,7 +498,7 @@ app.get("/api/ai-reports/:reportId",auth(),(req,res)=>{
 
 
 async function buildStandaloneEventReport(data){
-  const {event,phases,participants,metrics}=data;
+  const {event,phases,participants,metrics,coordinators=[],submissions=[]}=data;
   return new Promise((resolve,reject)=>{
     const doc=new PDFDocument({size:"A4",margin:48,bufferPages:true}),chunks=[];
     doc.on("data",chunk=>chunks.push(chunk));doc.on("error",reject);
