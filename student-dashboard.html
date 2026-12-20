@@ -37,6 +37,50 @@ p,.panel p,.event-card p,.stat-card small,.stat-card span,.profile-label,.event-
 .sidebar .brand small,.sidebar .sidebar-label{color:#c0b7ad!important}
 .sidebar .nav-item.active{background:rgba(237,112,40,.17)!important;color:#fff!important}
 @media(max-width:900px){.main-content{width:100%!important;margin-left:0!important}.topbar{padding:16px 20px!important}.dashboard-content{padding:20px!important}}
+
+/* Student dashboard readability and event discovery refresh */
+#events .panel-heading{align-items:flex-start;flex-wrap:wrap}
+#events .panel-heading>div:first-child{min-width:180px}
+#events .panel-heading h3{font-size:clamp(19px,2vw,23px);line-height:1.25;margin-top:6px}
+#events .panel-heading p,.panel-heading>div>p{font-size:13px;line-height:1.6;color:#c0b7ad}
+#events .panel-actions{flex:1 1 360px;justify-content:flex-end;flex-wrap:wrap}
+#events .search-box{width:min(260px,100%);height:42px;background:#100f0d;border-color:rgba(244,238,231,.2);border-radius:10px;padding:0 13px}
+#events .search-box input,#events .panel-actions select{font-size:13px;color:#f4eee5}
+#events .panel-actions select{height:42px;min-width:130px;background:#100f0d;border-color:rgba(244,238,231,.2);border-radius:10px;padding:0 12px}
+#events .events-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:18px;align-items:stretch}
+#events .event-card{display:flex;flex-direction:column;gap:10px;min-width:0;padding:18px;border:1px solid rgba(244,238,231,.15);border-radius:16px;background:linear-gradient(155deg,#1b1815,#11100f)!important;box-shadow:0 12px 30px rgba(0,0,0,.22);transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
+#events .event-card:hover{transform:translateY(-3px);border-color:rgba(237,112,40,.6)!important;box-shadow:0 18px 36px rgba(0,0,0,.3)}
+#events .event-poster{height:180px;object-fit:cover;border-radius:11px;margin:0 0 3px}
+#events .event-card-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#events .event-category{font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;padding:6px 10px;border-radius:999px}
+#events .event-date{font-size:12px;font-weight:700;color:#f3c08c!important}
+#events .event-card>div[style*="font-size:12px"]{font-size:12px!important;line-height:1.5;color:#c0b7ad!important;margin:0!important}
+#events .event-card h4{font-size:19px;line-height:1.35;letter-spacing:-.02em;color:#fff4e8!important;margin:0}
+#events .event-card>p{font-size:13px;line-height:1.65;color:#c9c0b7!important;margin:0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;min-height:64px}
+#events .event-meta{display:grid;gap:7px;margin-top:auto;padding-top:10px;border-top:1px solid rgba(244,238,231,.1)}
+#events .event-meta span{font-size:12px;line-height:1.5;color:#e0d5c9!important;overflow-wrap:anywhere}
+#events .event-card .paid-tag{font-size:11px;padding:6px 10px}
+#events .event-card button.event-register{width:100%;min-height:43px;margin-top:4px;border:0;border-radius:10px;background:linear-gradient(135deg,#f07832,#d95822);color:#fff;font-size:13px;font-weight:800;cursor:pointer}
+#events .event-card button.event-register:hover{filter:brightness(1.08)}
+#events .empty-state{padding:28px;border:1px dashed rgba(244,238,231,.2);border-radius:14px}
+.event-modal{background:rgba(0,0,0,.78)!important;backdrop-filter:blur(8px)}
+.event-modal-card{width:min(760px,100%);max-height:min(90vh,900px);padding:clamp(20px,4vw,32px);background:#171512!important;border:1px solid rgba(244,238,231,.18);color:#f4eee5!important;border-radius:20px}
+.event-modal-card h3{font-size:clamp(23px,4vw,32px);line-height:1.2;color:#fff4e8!important;margin:12px 42px 12px 0}
+#student-modal-description{font-size:14px;line-height:1.75;color:#d0c5b9!important;white-space:pre-line}
+.student-modal-meta{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.student-modal-meta span{background:#211d19!important;border:1px solid rgba(244,238,231,.1);color:#eee4d9!important;font-size:13px;line-height:1.6;overflow-wrap:anywhere}
+.student-modal-meta strong{color:#ffb45e;display:inline-block;margin-bottom:3px}
+.event-info-sections{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+.event-info-card{padding:15px;border:1px solid rgba(244,238,231,.13);border-radius:12px;background:#201c18}
+.event-info-card h4{font-size:13px;color:#ffb45e;margin:0 0 8px}
+.event-info-card p{font-size:13px;line-height:1.65;color:#e1d7cc!important;margin:0;white-space:pre-line;overflow-wrap:anywhere}
+.event-phase-section{margin-top:18px;padding-top:16px;border-top:1px solid rgba(244,238,231,.12)}
+.event-phase-section>p,.event-phase-section label{color:#e1d7cc!important;font-size:13px;line-height:1.6}
+.event-phase-section input,.event-phase-section select{background:#100f0d!important;color:#f4eee5!important;border:1px solid rgba(244,238,231,.2)!important;border-radius:9px;padding:11px}
+.event-modal-actions{position:sticky;bottom:-32px;padding:14px 0 0;background:linear-gradient(180deg,rgba(23,21,18,0),#171512 28%)}
+.event-modal-actions button{min-height:43px;border-radius:10px;font-size:13px}
+.modal-close{background:#2a241e!important;color:#fff4e8!important;border:1px solid rgba(244,238,231,.16)!important}
+@media(max-width:650px){#events .panel-actions{justify-content:stretch}#events .search-box{width:100%;flex:1 1 100%}#events .panel-actions select{width:100%;max-width:none}.student-modal-meta,.event-info-sections{grid-template-columns:1fr}.event-modal{padding:10px}.event-modal-card{max-height:94vh;padding:18px}.event-modal-actions{position:static;background:none}}
 </style></head>
 <body>
   <div class="app-shell">
