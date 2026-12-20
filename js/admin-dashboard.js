@@ -1,4 +1,4 @@
-const state = { events: [], registrations: [], students: [], faculty: [], feedback: [], analytics: { statusCounts: [], categoryCounts: [], paymentCounts: [], monthlyEventCounts: [], eventCategoryCounts: [] }, editingEventId: null };
+const state = { events: [], registrations: [], students: [], faculty: [], feedback: [], adminProfile: null, analytics: { statusCounts: [], categoryCounts: [], paymentCounts: [], monthlyEventCounts: [], eventCategoryCounts: [] }, editingEventId: null };
 
 const sections = document.querySelectorAll(".admin-section");
 const navItems = document.querySelectorAll(".nav-item");
@@ -50,7 +50,8 @@ function showSection(id, updateHash = true) {
     students: "Students",
     faculty: "Faculty",
     feedback: "Student Feedback",
-    gallery: "Event Gallery"
+    gallery: "Event Gallery",
+    profile: "Profile Settings"
   };
 
   pageTitle.textContent = titles[target] || "Overview";
@@ -211,7 +212,8 @@ function openManageEvent(id) {
       const response = await fetch(`/api/admin/events/${event.id}/status`, { method:"PATCH", headers:{"Content-Type":"application/json",Authorization:`Bearer ${localStorage.getItem("nxture_token")}`}, body:JSON.stringify({status:next}) });
       const data = await response.json().catch(()=>({}));
       if (!response.ok) throw new Error(data.message || "Unable to update event status.");
-      closeManageEvent(); await loadAdminData(); showToast(data.message || "Event status updated.");
+      closeManageEvent(); await loadAdminProfile();
+loadAdminData(); showToast(data.message || "Event status updated.");
     } catch(error) { showToast(error.message); }
   };
   document.getElementById("manage-event-modal").hidden = false;
@@ -327,24 +329,25 @@ function renderStudents() {
   const students = state.students.filter(student => {
     const text = [
       student.firstName, student.lastName, student.email,
-      student.studentId, student.department
+      student.studentId, student.department, student.college
     ].filter(Boolean).join(" ").toLowerCase();
 
     return !search || text.includes(search);
   });
 
   if (!students.length) {
-    container.innerHTML = emptyMarkup("○", "No student records available", "Students who belong to your college will appear here.");
+    container.innerHTML = emptyMarkup("○", "No verified student accounts yet", "Verified student accounts from every college will appear here after registration.");
     return;
   }
 
   container.innerHTML = `
     <table class="table">
-      <thead><tr><th>NAME</th><th>STUDENT ID</th><th>EMAIL</th><th>DEPARTMENT</th><th>YEAR</th></tr></thead>
+      <thead><tr><th>NAME</th><th>COLLEGE</th><th>STUDENT ID</th><th>EMAIL</th><th>DEPARTMENT</th><th>YEAR</th></tr></thead>
       <tbody>
         ${students.map(student => `
           <tr>
             <td>${escapeHtml(`${student.firstName || ""} ${student.lastName || ""}`.trim() || "—")}</td>
+            <td>${escapeHtml(student.college || "College not provided")}</td>
             <td>${escapeHtml(student.studentId || "—")}</td>
             <td>${escapeHtml(student.email || "—")}</td>
             <td>${escapeHtml(student.department || "—")}</td>
@@ -365,6 +368,8 @@ function populateRegistrationEvents() {
 }
 
 function renderFeedback(){const box=document.getElementById("feedback-table");if(!box)return;const rows=state.feedback||[];document.getElementById("feedback-record-count").textContent=`${rows.length} records`;box.innerHTML=rows.length?`<table class="table"><thead><tr><th>STUDENT</th><th>RATING</th><th>FEEDBACK</th><th>SUBMITTED</th></tr></thead><tbody>${rows.map(f=>`<tr><td><strong>${escapeHtml(f.studentName||"Student")}</strong><br><small>${escapeHtml(f.studentCode||"—")} · ${escapeHtml(f.department||"")}</small></td><td><strong>${"★".repeat(Number(f.rating)||0)}${"☆".repeat(5-(Number(f.rating)||0))}</strong> (${Number(f.rating)||0}/5)</td><td>${escapeHtml(f.message||"")}</td><td>${escapeHtml(f.createdAt?new Date(f.createdAt).toLocaleString("en-IN"):"—")}</td></tr>`).join("")}</tbody></table>`:`<div class="empty-state"><strong>No feedback received yet</strong><p>Student submissions will appear here.</p></div>`;}
+
+async function loadAdminProfile(){const token=localStorage.getItem('nxture_token');if(!token)return;try{const response=await fetch('/api/admin/profile',{headers:{Authorization:'Bearer '+token}});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.message||'Unable to load profile settings.');const p=data.profile||{};state.adminProfile=p;document.getElementById('admin-profile-first-name').value=p.firstName||'';document.getElementById('admin-profile-last-name').value=p.lastName||'';document.getElementById('admin-profile-email').value=p.email||'';document.getElementById('admin-profile-college').value=p.college||'';document.getElementById('admin-profile-designation').value=p.designation||'';document.getElementById('admin-profile-phone').value=p.phone||'';renderAdminUser(p);}catch(error){const el=document.getElementById('admin-profile-message');if(el)el.textContent=error.message;}}
 
 async function loadAdminData() {
   const token = localStorage.getItem("nxture_token");
@@ -430,6 +435,8 @@ document.getElementById("event-search").addEventListener("input", renderEvents);
 document.getElementById("event-category").addEventListener("change", renderEvents);
 document.getElementById("registration-event-filter").addEventListener("change", renderRegistrations);
 document.getElementById("student-search").addEventListener("input", renderStudents);
+document.getElementById('admin-profile-form').addEventListener('submit',async event=>{event.preventDefault();const button=document.getElementById('admin-profile-save'),message=document.getElementById('admin-profile-message');message.textContent='';message.classList.remove('success');button.disabled=true;button.textContent='Saving...';try{const response=await fetch('/api/admin/profile',{method:'PUT',headers:{'Content-Type':'application/json',Authorization:'Bearer '+localStorage.getItem('nxture_token')},body:JSON.stringify({firstName:document.getElementById('admin-profile-first-name').value.trim(),lastName:document.getElementById('admin-profile-last-name').value.trim(),designation:document.getElementById('admin-profile-designation').value.trim(),phone:document.getElementById('admin-profile-phone').value.trim()})});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.message||'Unable to save profile settings.');state.adminProfile=data.profile;localStorage.setItem('nxture_user',JSON.stringify({...getStoredUser(),...data.profile}));renderAdminUser(data.profile);message.textContent=data.message||'Profile settings saved.';message.classList.add('success');}catch(error){message.textContent=error.message||'Unable to save profile settings.';}finally{button.disabled=false;button.textContent='Save Profile Settings';}});
+
 document.getElementById("faculty-search").addEventListener("input", renderFaculty);
 
 document.getElementById("faculty-form").addEventListener("submit", async (event) => {
