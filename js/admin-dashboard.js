@@ -239,6 +239,9 @@ function beginEditEvent(event) {
   document.getElementById("event-capacity").value = event.capacity ?? ""; document.getElementById("registration-start").value = event.registrationStart || ""; document.getElementById("registration-end").value = event.registrationEnd || "";
   document.getElementById("event-paid").checked = Boolean(event.isPaid); document.getElementById("event-fee").value = event.registrationFee || ""; togglePaymentFields(); populateFacultySelect(event.responsibleFacultyId);
   document.getElementById("event-participation-type").value = event.participationType || "college";
+  document.getElementById("event-registration-mode").value = event.registrationMode || "individual";
+  document.getElementById("event-team-size").value = String(event.teamSize || 4);
+  toggleTeamFields();
   document.getElementById("event-objectives").value = event.objectives || "";
   document.getElementById("event-prizes").value = event.prizes || "";
   document.getElementById("event-certificate-details").value = event.certificateDetails || "";
@@ -249,11 +252,12 @@ function beginEditEvent(event) {
 }
 function resetEventEditor() {
   state.editingEventId = null; document.getElementById("event-form").reset(); populateFacultySelect();
-    togglePaymentFields(); document.getElementById("create-event-submit").querySelector("span:first-child").textContent = "Create Event";
+    togglePaymentFields(); toggleTeamFields(); document.getElementById("create-event-submit").querySelector("span:first-child").textContent = "Create Event";
 }
 function togglePaymentFields() {
   const paid = document.getElementById("event-paid").checked; document.getElementById("fee-field").hidden = !paid; document.getElementById("qr-field").hidden = !paid;
 }
+function toggleTeamFields(){const team=document.getElementById("event-registration-mode")?.value==="team";const field=document.getElementById("event-team-size-field");if(field)field.hidden=!team;}
 
 function renderRegistrations() {
   const container = document.getElementById("registrations-table");
@@ -529,12 +533,13 @@ document.getElementById("event-form").addEventListener("submit", async (event) =
   const paid=document.getElementById("event-paid").checked, fee=document.getElementById("event-fee").value, image=document.getElementById("event-image").files[0], qr=document.getElementById("payment-qr").files[0];
   if(paid && (!fee || Number(fee)<=0)){message.textContent="Enter a valid registration fee for a paid event.";return;}
   if(paid && !state.editingEventId && !qr){message.textContent="Upload the payment QR image for a paid event.";return;}
-  const formData=new FormData(); formData.append("title",fields.title.value.trim()); formData.append("category",fields.category.value); formData.append("description",fields.description.value.trim()); formData.append("date",fields.date.value); formData.append("time",fields.time.value); formData.append("venue",fields.venue.value.trim()); formData.append("capacity",fields.capacity.value); formData.append("registrationStart",fields.registrationStart.value); formData.append("registrationEnd",fields.registrationEnd.value); formData.append("isPaid",paid); formData.append("registrationFee",paid?fee:"0"); formData.append("responsibleFacultyId",document.getElementById("event-faculty").value); formData.append("participationType",document.getElementById("event-participation-type").value); formData.append("objectives",document.getElementById("event-objectives").value); formData.append("prizes",document.getElementById("event-prizes").value); formData.append("certificateDetails",document.getElementById("event-certificate-details").value); formData.append("participationDetails",document.getElementById("event-participation-details").value); formData.append("rules",document.getElementById("event-rules").value); formData.append("eligibility",document.getElementById("event-eligibility").value); if(image)formData.append("eventImage",image); if(qr)formData.append("paymentQr",qr);
+  const formData=new FormData(); formData.append("title",fields.title.value.trim()); formData.append("category",fields.category.value); formData.append("description",fields.description.value.trim()); formData.append("date",fields.date.value); formData.append("time",fields.time.value); formData.append("venue",fields.venue.value.trim()); formData.append("capacity",fields.capacity.value); formData.append("registrationStart",fields.registrationStart.value); formData.append("registrationEnd",fields.registrationEnd.value); formData.append("isPaid",paid); formData.append("registrationFee",paid?fee:"0"); formData.append("responsibleFacultyId",document.getElementById("event-faculty").value); formData.append("participationType",document.getElementById("event-participation-type").value); formData.append("registrationMode",document.getElementById("event-registration-mode").value); formData.append("teamSize",document.getElementById("event-team-size").value); formData.append("objectives",document.getElementById("event-objectives").value); formData.append("prizes",document.getElementById("event-prizes").value); formData.append("certificateDetails",document.getElementById("event-certificate-details").value); formData.append("participationDetails",document.getElementById("event-participation-details").value); formData.append("rules",document.getElementById("event-rules").value); formData.append("eligibility",document.getElementById("event-eligibility").value); if(image)formData.append("eventImage",image); if(qr)formData.append("paymentQr",qr);
   submit.disabled=true; submit.querySelector("span:first-child").textContent=state.editingEventId?"Updating...":"Creating...";
   try{const token=localStorage.getItem("nxture_token"), url=state.editingEventId?`/api/admin/events/${state.editingEventId}`:"/api/admin/events", response=await fetch(url,{method:state.editingEventId?"PUT":"POST",headers:{...(token?{Authorization:`Bearer ${token}`}:{})},body:formData}),data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.message||"Unable to save event.");message.textContent=data.message||"Event saved successfully.";if(data.announcement){const a=data.announcement;message.textContent+=` Student notifications: ${a.notified}. Announcement emails sent: ${a.email?.sent||0}${a.email?.skipped?" (email service not configured)":a.email?.failed?`, failed: ${a.email.failed}`:""}.`; }message.classList.add("success");resetEventEditor();await loadAdminData();showSection("events");}catch(error){message.textContent=error.message;}finally{submit.disabled=false;submit.querySelector("span:first-child").textContent="Create Event";}
 });
 
 document.getElementById("event-paid").addEventListener("change",togglePaymentFields);
+document.getElementById("event-registration-mode").addEventListener("change",toggleTeamFields);
 document.getElementById("close-manage-modal").addEventListener("click",closeManageEvent);
 document.getElementById("manage-event-modal").addEventListener("click",e=>{if(e.target.id==="manage-event-modal")closeManageEvent();});
 function showToast(message) {
@@ -550,6 +555,7 @@ renderAdminUser(adminUser);
 const initialSection = window.location.hash.replace("#", "");
 showSection(initialSection || "overview", false);
 togglePaymentFields();
+toggleTeamFields();
 populateFacultySelect();
 loadAdminProfile();
 loadAdminData();
