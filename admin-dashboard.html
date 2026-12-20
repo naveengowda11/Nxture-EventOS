@@ -36,6 +36,7 @@
         <a class="nav-item" href="#faculty" data-section="faculty"><span>◉</span> Faculty</a>
         <a class="nav-item" href="#gallery" data-section="gallery"><span>▧</span> Event Gallery</a>
         <a class="nav-item" href="#feedback" data-section="feedback"><span>✉</span> Student Feedback</a>
+        <a class="nav-item" href="#profile" data-section="profile"><span>⚙</span> Profile Settings</a>
       </nav>
 
       <div class="sidebar-bottom">
@@ -238,7 +239,7 @@
 
         <section class="admin-section" id="students">
           <div class="section-intro">
-            <div><span class="section-label">CAMPUS USERS</span><h2>Students</h2><p>Students connected to your college account.</p></div>
+            <div><span class="section-label">CAMPUS USERS</span><h2>Students</h2><p>Verified student accounts across all colleges registered on NXTURE.</p></div>
           </div>
           <section class="panel">
             <div class="panel-heading">
@@ -248,6 +249,22 @@
             <div id="students-table" class="table-wrap">
               <div class="empty-state"><div class="empty-icon">○</div><strong>No student records available</strong><p>Students who belong to your college will appear here.</p></div>
             </div>
+          </section>
+        </section>
+        <section class="admin-section" id="profile">
+          <div class="section-intro"><div><span class="section-label">ACCOUNT PREFERENCES</span><h2>Profile settings</h2><p>Update the contact and display details associated with this college administrator account.</p></div></div>
+          <section class="panel">
+            <form id="admin-profile-form" class="event-form">
+              <div class="form-grid">
+                <div class="field"><label for="admin-profile-first-name">First name *</label><input id="admin-profile-first-name" name="firstName" required maxlength="60"></div>
+                <div class="field"><label for="admin-profile-last-name">Last name *</label><input id="admin-profile-last-name" name="lastName" required maxlength="60"></div>
+                <div class="field"><label for="admin-profile-email">Account email</label><input id="admin-profile-email" type="email" readonly><small>Login email cannot be changed here.</small></div>
+                <div class="field"><label for="admin-profile-designation">Designation</label><input id="admin-profile-designation" maxlength="100" placeholder="e.g. College Administrator"></div>
+                <div class="field field-wide"><label for="admin-profile-college">Registered college</label><input id="admin-profile-college" readonly><small>College identity is read-only to protect existing events and records.</small></div>
+              </div>
+              <p id="admin-profile-message" class="form-message" aria-live="polite"></p>
+              <button class="primary-button" id="admin-profile-save" type="submit">Save Profile Settings</button>
+            </form>
           </section>
         </section>
         <section class="admin-section" id="gallery"><div class="section-intro"><div><span class="section-label">EVENT MEDIA & REPORTS</span><h2>Event gallery</h2><p>Manage photos and download reports for events organized by your college.</p></div></div><section class="panel"><div id="nxture-gallery-content"></div></section></section>
