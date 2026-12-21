@@ -16,14 +16,25 @@ const PORT = process.env.PORT || 5000;
 const JWT_SECRET = process.env.JWT_SECRET || (process.env.NODE_ENV === "production" ? null : "change-this-secret-before-deployment");
 if (!JWT_SECRET) throw new Error("JWT_SECRET must be configured in production.");
 const frontendRoot = path.resolve(__dirname, "..");
-const uploadRoot = process.env.UPLOAD_DIR || path.join(frontendRoot, "uploads");
+const isProduction = process.env.NODE_ENV === "production";
+const persistentRoot = "/var/data";
+const uploadRoot = process.env.UPLOAD_DIR || (isProduction ? path.join(persistentRoot, "uploads") : path.join(frontendRoot, "uploads"));
 const eventUploadDir = path.join(uploadRoot, "events");
 const paymentUploadDir = path.join(uploadRoot, "payments");
 const certificateDir = path.join(uploadRoot, "certificates");
+const databasePath = process.env.DB_PATH || (isProduction ? path.join(persistentRoot, "nxture.db") : path.join(__dirname, "nxture.db"));
+if (isProduction) {
+  if (path.resolve(databasePath) !== path.resolve(path.join(persistentRoot, "nxture.db")) || !path.resolve(uploadRoot).startsWith(persistentRoot + path.sep)) {
+    throw new Error("Production database and uploads must be stored on the Render persistent disk under /var/data. Check DB_PATH and UPLOAD_DIR.");
+  }
+  if (!fs.existsSync(persistentRoot)) {
+    throw new Error("Render persistent disk is not mounted at /var/data. Attach a persistent disk to the nxture-eventos web service with mount path /var/data, then redeploy. Do not create /var/data from the app.");
+  }
+  try { fs.accessSync(persistentRoot, fs.constants.W_OK); }
+  catch { throw new Error("Render persistent disk at /var/data is not writable. Check the disk attachment and mount path in the Render service settings."); }
+}
 [eventUploadDir, paymentUploadDir, certificateDir].forEach(dir => fs.mkdirSync(dir, { recursive: true }));
-const databasePath = process.env.DB_PATH || (process.env.NODE_ENV === "production" ? "/var/data/nxture.db" : path.join(__dirname, "nxture.db"));
-if (process.env.NODE_ENV === "production" && path.resolve(databasePath) !== path.resolve("/var/data/nxture.db")) throw new Error("Production must use the persistent Render database at /var/data/nxture.db. Configure DB_PATH before starting NXTURE.");
-fs.mkdirSync(path.dirname(databasePath), { recursive: true });
+if (!fs.existsSync(path.dirname(databasePath))) throw new Error("Database directory does not exist: " + path.dirname(databasePath));
 const db = new sqlite3.Database(databasePath);
 const COLLEGE_NAME = "ATME College of Engineering";
 const OTP_MINUTES = 5;
