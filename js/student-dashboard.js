@@ -240,6 +240,7 @@ async function loadDashboardData() {
     renderRegistrations();
     renderCertificates();
     loadTeamInvitations();
+    loadParticipantEventWork();
   } catch {
     // Keep zero/empty values. Never replace unavailable data with dummy data.
     state.events = [];
@@ -255,6 +256,7 @@ async function loadDashboardData() {
   }
 }
 
+document.getElementById("refresh-event-work")?.addEventListener("click",async()=>{await loadDashboardData();});
 document.getElementById("student-modal-close").addEventListener("click",closeEventModal);
 document.getElementById("student-modal-cancel").addEventListener("click",closeEventModal);
 document.getElementById("student-modal-register").addEventListener("click",registerCurrentEvent);
@@ -272,6 +274,38 @@ document.getElementById("logout-button").addEventListener("click", () => {
 });
 
 
+
+function phaseDateLabel(phase){const a=phase.startDate?formatDate(phase.startDate):"";const b=phase.endDate?formatDate(phase.endDate):"";return [a,b].filter(Boolean).join(" → ")||"Schedule not announced";}
+function phaseCanAcceptWork(phase){if(String(phase.status||"").toLowerCase()!=="active")return false;const now=Date.now();if(phase.startDate){const d=new Date(phase.startDate);if(!Number.isNaN(d.getTime())&&now<d.getTime())return false;}if(phase.endDate){const d=new Date(/^\d{4}-\d{2}-\d{2}$/.test(phase.endDate)?phase.endDate+"T23:59:59":phase.endDate);if(!Number.isNaN(d.getTime())&&now>d.getTime())return false;}return true;}
+async function loadParticipantEventWork(){
+ const root=document.getElementById("participant-event-work-list");if(!root)return;
+ if(!state.registrations.length){root.innerHTML='<div class="work-empty"><strong>No registered events yet.</strong><span>Register for an event to see its phase schedule and requirements here.</span></div>';return;}
+ root.innerHTML='<div class="work-loading">Loading your event tasks…</div>';
+ const cards=await Promise.all(state.registrations.map(async reg=>{
+  const phases=Array.isArray(reg.phases)?reg.phases:[],teamMode=String(reg.registrationMode||"individual").toLowerCase()==="team";let submissions=[],team=null,members=[];
+  try{
+   if(teamMode){const td=await teamApi("/api/student/events/"+reg.eventId+"/team");team=td.team||null;members=td.members||[];if(team){const sd=await teamApi("/api/student/events/"+reg.eventId+"/team/submissions");submissions=sd.submissions||[];}}
+   else{const response=await fetch("/api/student/events/"+reg.eventId+"/submissions",{headers:{Authorization:"Bearer "+localStorage.getItem("nxture_token")}});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.message||"Could not load submissions.");submissions=data.submissions||[];}
+  }catch(error){return '<article class="participant-event-card"><h4>'+escapeHtml(reg.eventTitle||"Event")+'</h4><p class="work-error-text">'+escapeHtml(error.message)+'</p></article>';}
+  const captain=team&&Number(team.captainId)===Number(state.user?.id),accepted=members.filter(m=>m.status==="accepted");
+  const phaseCards=phases.length?phases.map((phase,index)=>{
+   const related=submissions.filter(x=>Number(x.phaseId)===Number(phase.id)).sort((a,b)=>new Date(b.submittedAt||0)-new Date(a.submittedAt||0)),latest=related[0],open=phaseCanAcceptWork(phase),allowed=teamMode?Boolean(captain&&open):open;
+   const status=latest?"Submitted":open?"Submission open":String(phase.status||"upcoming").replaceAll("_"," ");
+   const history=related.length?'<div class="participant-submission-history">'+related.map(x=>'<div class="participant-submission-item"><div><strong>Version '+Number(x.submissionNumber||1)+' · '+escapeHtml(x.fileName||"Submission")+'</strong><small>'+escapeHtml(x.submittedAt||"")+(x.submittedBy?" · "+escapeHtml(x.submittedBy):"")+'</small>'+(x.evaluationStatus==="evaluated"?'<p class="participant-feedback">Faculty feedback: '+(x.score!==null&&x.score!==undefined?escapeHtml(String(x.score)+"/100 · "):"")+escapeHtml(x.evaluationRemarks||"Reviewed")+'</p>':"")+'</div><a href="'+escapeHtml(x.fileUrl||"#")+'" target="_blank" rel="noopener">View file ↗</a></div>').join("")+'</div>':'<p class="work-no-submission">No deliverable submitted for this phase yet.</p>';
+   const form=allowed?'<form class="participant-phase-form" data-event-id="'+Number(reg.eventId)+'" data-phase-id="'+Number(phase.id)+'" data-team="'+(teamMode?"1":"0")+'"><label>Upload deliverable <input name="submission" type="file" accept=".pdf,.ppt,.pptx,.doc,.docx,.zip" required></label><label>Notes (optional) <input name="notes" type="text" maxlength="500" placeholder="Add a note for reviewers"></label><button class="primary-button" type="submit">'+(latest?"Upload resubmission":"Submit phase deliverable")+'</button><small class="participant-upload-message" aria-live="polite"></small></form>':(teamMode&&!team?'<p class="work-no-submission">Join or create a team for this event before submitting.</p>':teamMode&&!captain?'<p class="work-no-submission">Only the team captain submits deliverables. You can view the history here.</p>':!open?'<p class="work-no-submission">Submission opens when the coordinator marks this phase active and within its scheduled dates.</p>':"");
+   return '<article class="participant-phase-card"><div class="participant-phase-top"><div><span class="phase-index">PHASE '+(index+1)+'</span><h5>'+escapeHtml(phase.phaseName||("Phase "+(index+1)))+'</h5></div><span class="work-state '+(latest?"work-submitted":open?"work-open":"work-pending")+'">'+escapeHtml(status)+'</span></div><p class="participant-phase-instructions">'+escapeHtml(phase.description||"The coordinator has not added instructions yet.")+'</p><small class="participant-deadline">Schedule: '+escapeHtml(phaseDateLabel(phase))+'</small>'+form+history+'</article>';
+  }).join(""):'<div class="work-empty"><strong>Phase schedule not published yet.</strong><span>Phase requirements will appear once the coordinator adds them.</span></div>';
+  const teamNote=teamMode?'<div class="participant-team-note">'+(team?("Team #"+Number(team.id)+" · "+accepted.length+" accepted member(s) · "+(captain?"You are the captain":"Captain-led submissions")):"You are not yet part of an accepted team.")+'</div>':"";
+  return '<article class="participant-event-card"><div class="participant-event-head"><div><span class="section-label">'+(teamMode?"TEAM EVENT":"INDIVIDUAL EVENT")+'</span><h4>'+escapeHtml(reg.eventTitle||"Event")+'</h4><p>'+escapeHtml(reg.organizerCollege||"")+' · '+escapeHtml(formatDate(reg.date))+'</p></div><span class="work-state">'+phases.length+' phase(s)</span></div>'+teamNote+'<div class="participant-phase-grid">'+phaseCards+'</div></article>';
+ }));
+ root.innerHTML=cards.join("");
+ root.querySelectorAll(".participant-phase-form").forEach(form=>form.addEventListener("submit",async ev=>{
+  ev.preventDefault();const f=ev.currentTarget,button=f.querySelector("button"),msg=f.querySelector(".participant-upload-message"),file=f.querySelector('input[type="file"]').files[0];if(!file)return;
+  const body=new FormData();body.append("submission",file);body.append("notes",f.querySelector('input[name="notes"]').value);button.disabled=true;msg.textContent="Uploading…";
+  const eventId=f.dataset.eventId,phaseId=f.dataset.phaseId,isTeam=f.dataset.team==="1",url=isTeam?"/api/student/events/"+eventId+"/phases/"+phaseId+"/team-submissions":"/api/student/events/"+eventId+"/phases/"+phaseId+"/submissions";
+  try{const response=await fetch(url,{method:"POST",headers:{Authorization:"Bearer "+localStorage.getItem("nxture_token")},body});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.message||"Unable to upload deliverable.");msg.textContent=data.message||"Deliverable submitted.";await loadParticipantEventWork();}catch(error){msg.textContent=error.message;button.disabled=false;}
+ }));
+}
 async function teamApi(url,options={}){const response=await fetch(url,{...options,headers:{...(options.body instanceof FormData?{}:{"Content-Type":"application/json"}),Authorization:"Bearer "+localStorage.getItem("nxture_token"),...(options.headers||{})}});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.message||"Team request failed.");return data;}
 async function createEventTeam(){if(!currentEvent)return;const button=document.getElementById("student-team-create");button.disabled=true;try{const paymentReference=document.getElementById("student-payment-reference").value.trim();if(currentEvent.isPaid&&!paymentReference)throw new Error("Enter the payment transaction/UTR reference before creating the team.");const data=await teamApi("/api/student/events/"+currentEvent.id+"/teams",{method:"POST",body:JSON.stringify({paymentReference})});showToast(data.message);await loadEventTeam(currentEvent.id);}catch(e){showToast(e.message);}finally{button.disabled=false;}}
 async function loadEventTeam(eventId){
