@@ -257,6 +257,7 @@ async function loadDashboardData() {
 }
 
 document.getElementById("refresh-event-work")?.addEventListener("click",async()=>{await loadDashboardData();});
+window.setInterval(()=>{if(document.visibilityState==="visible"&&localStorage.getItem("nxture_token"))loadParticipantEventWork();},60000);
 document.getElementById("student-modal-close").addEventListener("click",closeEventModal);
 document.getElementById("student-modal-cancel").addEventListener("click",closeEventModal);
 document.getElementById("student-modal-register").addEventListener("click",registerCurrentEvent);
