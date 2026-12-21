@@ -272,8 +272,9 @@ async function syncEventPhases(eventId, phases=[]){
   }
   for(const old of existing.filter(x=>!keep.has(x.id))){
     const submitted=await get("SELECT id FROM event_submissions WHERE phase_id=? LIMIT 1",[old.id]);
+    const teamSubmitted=await get("SELECT id FROM team_phase_submissions WHERE phase_id=? LIMIT 1",[old.id]);
     const published=await get("SELECT id FROM event_phases WHERE id=? AND result_published=1",[old.id]);
-    if(!submitted&&!published)await run("DELETE FROM event_phases WHERE id=?",[old.id]);
+    if(!submitted&&!teamSubmitted&&!published)await run("DELETE FROM event_phases WHERE id=?",[old.id]);
     else await run("UPDATE event_phases SET status='completed',updated_at=CURRENT_TIMESTAMP WHERE id=?",[old.id]);
   }
 }
