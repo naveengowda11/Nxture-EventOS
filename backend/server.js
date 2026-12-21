@@ -460,7 +460,7 @@ async function getEventReportData(eventId){
 }
 function reportNarrative(markdown){return String(markdown||"").split(/\r?\n/).map(x=>x.trim()).filter(Boolean).map(x=>({text:x.replace(/^#{1,3}\s*/,"").replace(/^[-*]\s+/,"• "),level:/^###\s/.test(x)?3:/^##\s/.test(x)?2:/^#\s/.test(x)?1:0}));}
 async function buildAiReport(data,result,format){
-  const event=data.event,metrics=data.metrics,phases=data.phases,participants=data.participants,coordinators=data.coordinators||[],submissions=data.submissions||[];
+  const event=data.event,metrics=data.metrics,phases=data.phases,participants=data.participants,coordinators=data.coordinators||[],submissions=data.submissions||[];const teamRecords=data.teamRecords||[];
   const title=String(result.reportTitle||event.title+" — Event Report").slice(0,180),narrative=reportNarrative(result.reportMarkdown||result.answer);
   const details=[["Organizer",event.college],["Category",event.category],["Date",aiDate(event.date)],["Time",event.time],["Venue",event.venue],["Coordinator",event.responsibleFacultyName],["Status",event.status],["Participation",event.participationType],["Objectives",event.objectives],["Description",event.description],["Eligibility",event.eligibility],["Rules",event.rules],["Prizes",event.prizes],["Certificates",event.certificateDetails],["Participation details",event.participationDetails],["Registration fee",Number(event.isPaid)?"INR "+event.registrationFee:"Free"]];
   if(format==="docx"){
@@ -476,6 +476,14 @@ async function buildAiReport(data,result,format){
     children.push(new lib.Paragraph({text:"Phase submissions",heading:lib.HeadingLevel.HEADING_1}));
     if(submissions.length)submissions.forEach(x=>children.push(new lib.Paragraph({text:x.phaseName+" — "+x.participantName+" — "+x.fileName+" — Uploaded by "+x.uploadedBy+" — "+x.submittedAt+(x.notes?" — "+x.notes:"")})));
     else children.push(new lib.Paragraph({text:"No phase submissions have been recorded."}));
+    if(teamRecords.length){
+      children.push(new lib.Paragraph({text:"Team registrations & evaluations",heading:lib.HeadingLevel.HEADING_1}));
+      teamRecords.forEach(team=>{
+        children.push(new lib.Paragraph({text:"Team #"+team.teamId+" — "+team.captainName+" ("+team.status+")",heading:lib.HeadingLevel.HEADING_2}));
+        team.members.forEach(member=>children.push(new lib.Paragraph({text:(member.role==="captain"?"Captain: ":"Member: ")+member.name+" — "+member.status+" — "+member.email})));
+        team.submissions.forEach(item=>children.push(new lib.Paragraph({text:item.phaseName+" · Version "+item.submissionNumber+" — "+item.fileName+" — "+item.submittedAt+" — "+(item.evaluationStatus||"Pending evaluation")+(item.score!==null&&item.score!==undefined?" — Score "+item.score+"/100":"")+(item.evaluationRemarks?" — Faculty feedback: "+item.evaluationRemarks:"")})));
+      });
+    }
     children.push(new lib.Paragraph({text:"Registered participants",heading:lib.HeadingLevel.HEADING_1}));
     const rows=[["Student","Student ID","Department","Year","Registration","Payment","Attendance","Certificate"]].concat(participants.map(p=>[p.studentName,p.studentId,p.department,p.year,p.registrationStatus,p.paymentStatus,p.attendanceStatus,p.certificateStatus].map(v=>String(v??"—"))));
     children.push(new lib.Table({width:{size:100,type:lib.WidthType.PERCENTAGE},rows:rows.map(row=>new lib.TableRow({children:row.map(cell=>new lib.TableCell({children:[new lib.Paragraph({text:cell})]}))}))}));
@@ -492,6 +500,14 @@ async function buildAiReport(data,result,format){
     heading("Event phases");if(phases.length)phases.forEach(p=>line("Phase "+p.phaseNumber+" — "+p.phaseName,p.status+(p.description?" | "+p.description:"")+(p.resultPublished?" | Result: "+(p.resultTitle||"Published")+(p.resultDetails?" — "+p.resultDetails:""):"")));else doc.font("Helvetica").fontSize(9).text("No phases have been recorded.");
     heading("Student coordinators");if(coordinators.length)coordinators.forEach(c=>line(c.studentName+" ("+c.status+")",c.email+" | Assigned: "+c.assignedAt+(c.revokedAt?" | Revoked: "+c.revokedAt:"")));else doc.font("Helvetica").fontSize(9).text("No student coordinators were assigned.");
     heading("Phase submissions");if(submissions.length)submissions.forEach(x=>line(x.phaseName+" — "+x.participantName,x.fileName+" | Uploaded by "+x.uploadedBy+" | "+x.submittedAt+(x.notes?" | "+x.notes:"")));else doc.font("Helvetica").fontSize(9).text("No phase submissions have been recorded.");
+    if(teamRecords.length){
+      heading("Team registrations & evaluations");
+      teamRecords.forEach(team=>{
+        line("Team #"+team.teamId,team.captainName+" | "+team.status);
+        team.members.forEach(member=>line(member.role==="captain"?"Captain":"Team member",member.name+" | "+member.status+" | "+member.email));
+        team.submissions.forEach(item=>line(item.phaseName+" · Version "+item.submissionNumber,item.fileName+" | "+item.submittedAt+" | "+(item.evaluationStatus||"Pending evaluation")+(item.score!==null&&item.score!==undefined?" | Score "+item.score+"/100":"")+(item.evaluationRemarks?" | Faculty feedback: "+item.evaluationRemarks:"")));
+      });
+    }
     heading("Registered participants");doc.font("Helvetica-Bold").fontSize(7).text("Student | Student ID | Department | Year | Registration | Payment | Attendance | Certificate",{width:500});
     participants.forEach(p=>doc.font("Helvetica").fontSize(7).text([p.studentName,p.studentId,p.department,p.year,p.registrationStatus,p.paymentStatus,p.attendanceStatus,p.certificateStatus].map(v=>String(v??"—")).join(" | "),{width:500}));
     doc.end();
