@@ -119,7 +119,7 @@ function openEventModal(id){
   renderStudentPhases(Array.isArray(event.phases)?event.phases:[]);
   const teamMode=event.registrationMode==="team";const teamPanel=document.getElementById("student-team-registration"),createTeamButton=document.getElementById("student-team-create"),individualButton=document.getElementById("student-modal-register");teamPanel.hidden=!teamMode;individualButton.hidden=teamMode;createTeamButton.hidden=!teamMode;document.getElementById("student-team-content").innerHTML="";document.getElementById("student-team-search-area").hidden=true;if(teamMode)loadEventTeam(event.id);
   const submissionPanel=document.getElementById("student-phase-submission"),phaseSelect=document.getElementById("student-submission-phase"),registered=state.registrations.some(r=>String(r.eventId)===String(event.id));
-  const activePhases=(event.phases||[]).filter(p=>p.status==="active"||p.status==="upcoming");
+  const activePhases=(event.phases||[]).filter(phaseCanAcceptWork);
   submissionPanel.hidden=teamMode||!registered||!activePhases.length;
   phaseSelect.innerHTML=activePhases.map(p=>`<option value="${p.id}">${escapeHtml(p.phaseName)}</option>`).join("");
   document.getElementById("student-submission-message").textContent="";
