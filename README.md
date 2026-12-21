@@ -1,99 +1,111 @@
-# NXTURE — Campus Event OS
+# NXTURE EventOS
 
-**One platform to discover, organize, and manage campus events.**
+**A unified campus event management platform for students, faculty, coordinators, and administrators.**
 
-NXTURE is a web-based Campus Event Operating System built to bring college event activities into one place. Students can discover events, register, follow event updates, and track attendance and certificates. Faculty and administrators use dedicated dashboards to publish events, manage participants, coordinate attendance, and review event activity.
+NXTURE EventOS helps colleges publish events, manage registrations, coordinate multi-phase activities, collect participant deliverables, track attendance, issue certificates, and review event outcomes from role-based workspaces.
 
-Initially configured for **ATME College of Engineering**, the platform also supports events with different participation scopes, including college-only, inter-college, and open events.
+Initially configured for **ATME College of Engineering**, NXTURE supports college-only, inter-college, and open events.
+
+**Repository:** https://github.com/naveengowda11/Nxture-EventOS  
+**Live application:** https://nxture-eventos.onrender.com/
 
 ---
 
 ## Table of Contents
 
-- [Highlights](#highlights)
+- [Features](#features)
 - [User Roles](#user-roles)
 - [Technology Stack](#technology-stack)
 - [Project Structure](#project-structure)
-- [Prerequisites](#prerequisites)
-- [Installation and Setup](#installation-and-setup)
+- [Run Locally](#run-locally)
 - [Environment Variables](#environment-variables)
-- [Creating the First Admin](#creating-the-first-admin)
-- [Application Workflows](#application-workflows)
-- [API Overview](#api-overview)
-- [Important Notes and Current Limitations](#important-notes-and-current-limitations)
+- [Core Workflows](#core-workflows)
+- [Deployment and Data Storage](#deployment-and-data-storage)
+- [Important Security and Operations Notes](#important-security-and-operations-notes)
 - [Contributors](#contributors)
 - [Support](#support)
 
-## Highlights
+## Features
 
-### Student portal
+### Student workspace
 
-- Create a student account with email OTP verification.
-- Sign in using the account authentication flow.
-- View a personalized dashboard and profile.
-- Browse published events and search/filter event listings.
-- View event descriptions, dates, times, venue, organizer, participation scope, eligibility, rules, objectives, prizes, and phases when supplied.
-- Register for events that are available to the student.
-- Review registration and payment-reference status.
-- Track attendance, certificates, and in-app notifications.
-- View event phase updates and published results.
-- Use the conversational NXTURE AI Assistant with recent chat context and answers grounded in authorized event records.
-- Ask the assistant to generate event reports as PDF or Word documents using the event database, including full participant and outcome details.
+- Register and sign in using email OTP verification.
+- Discover published events and review eligibility, schedules, rules, prizes, fees, and participation scope.
+- Register for individual or team-based events.
+- Create a team as captain and invite existing registered student accounts.
+- Accept or decline team invitations.
+- View registered events and coordinator-published phase instructions, requirements, and deadlines.
+- Submit phase-wise deliverables for individual events; the team captain submits deliverables for team events.
+- Review submission history, resubmissions, evaluation status, marks, and faculty feedback where available.
+- Track registration/payment-reference status, notifications, attendance, and certificates.
+- View published event updates, results, and gallery photos.
 
-### Event management
+### Team registration and submissions
 
-- Create, edit, update the status of, and delete events.
-- Categorize events such as hackathons, workshops, quizzes, seminars, competitions, and other activities.
-- Add event posters and payment QR images.
-- Configure event date, time, venue, capacity, registration period, fee, eligibility, rules, and participation details.
-- Select the event's participation scope:
-  - **College only** — participants from the organizing college.
-  - **Inter-college** — participants from other colleges can register.
-  - **Open** — open participation.
-- Add multiple phases for multi-stage events.
-- Publish phase updates and results for registered participants.
+- Admins configure an event as individual or team-based and set the maximum team size.
+- Team size includes the captain. For example, a team size of four means **one captain plus three members**.
+- Team members must have existing eligible student accounts.
+- Invitations and event eligibility are validated by the backend.
+- Accepted team members receive their own event registration records.
+- Teams are locked according to the event registration workflow.
+- Captains submit phase deliverables; team members can view the team's submission history.
+- Submission versions and evaluation information are retained for review.
 
-### Faculty dashboard
+### Faculty workspace
 
-- View assigned event information.
-- View registered participants.
-- Record event attendance.
-- Process QR-based attendance check-ins.
-- Issue certificate records for participants after attendance is recorded.
+- View assigned events, registered participants, and event activity.
+- Assign and manage event-scoped student coordinators.
+- Publish and update event phases, instructions, requirements, and deadlines.
+- Review participant and team phase submissions, including uploaded files and submission history.
+- Evaluate team phase submissions with marks and remarks.
+- Monitor team rosters, progress, and submission status.
+- Manage attendance and certificate issuance for assigned events.
+- Access event reports and relevant event records.
 
-### Admin dashboard
+### Student coordinator workspace
 
-- View platform and event information.
-- Create and manage faculty accounts.
-- Assign responsible faculty to events.
-- Manage event records and event status.
-- Review registrations and participant information.
-- Review submitted payment references and update payment status.
-- View student and faculty records.
+- Access only events for which the coordinator has an active assignment.
+- Help manage event phases and publish participant-facing phase updates.
+- View team rosters and phase-wise participant submissions for assigned events.
+- Review progress and submission status.
+- Coordinator access is operational and read-only for faculty-controlled evaluations.
 
-### QR attendance and certificates
+### Admin workspace
 
-- QR-based check-in support through the faculty workflow.
-- Certificate record creation through the faculty workflow.
-- PDF certificate generation using the backend's PDF library.
-- Public certificate verification page at `certificate-verify.html`.
-- Certificate verification using a unique verification code.
+- Create and manage events and faculty accounts.
+- Assign faculty to events and manage event publication.
+- Configure individual/team registration and maximum team size.
+- Review student, faculty, event, and registration records.
+- Review payment transaction/UTR references and update payment status.
+- View team registrations and final-phase deliverables; intermediate team submissions remain in the faculty/coordinator workflow.
+- Review student feedback.
+- Access event reports and platform-level information.
 
-### Notifications and AI assistant
+### Attendance, certificates, gallery, and reports
 
-- In-app student notifications.
-- Notifications for published event phase/results updates.
-- AI Assistant endpoints for student and admin interfaces, designed to answer based on information available in NXTURE.
+- QR-based attendance check-in through the faculty workflow.
+- Certificate record creation and PDF certificate generation.
+- Public certificate verification using a unique verification code.
+- Event gallery management with role-based permissions.
+- Downloadable event PDF reports generated from application records.
+- AI-assisted PDF/Word report generation when the configured AI service is available.
+
+### AI assistant and notifications
+
+- In-app notifications for relevant student updates.
+- NXTURE AI Assistant for questions grounded in authorized application/event information.
+- AI-assisted event report generation using event records, subject to configured API availability.
 
 ## User Roles
 
-| Role | Responsibilities |
+| Role | Main responsibilities |
 |---|---|
-| **Student** | Discover events, register, view event updates, check registration and payment-reference status, and access attendance/certificate information. |
-| **Faculty** | View assigned event data, review participants, mark attendance, and issue certificates through the faculty dashboard. |
-| **Admin** | Manage faculty accounts, create and manage events, review registrations, and administer payment-reference status. |
+| **Student** | Discover/register for events, join teams, submit phase deliverables, and view updates, evaluations, attendance, and certificates. |
+| **Student Coordinator** | Manage phases and monitor participant/team progress for an assigned event. |
+| **Faculty** | Supervise assigned events, assign coordinators, review submissions, evaluate deliverables, manage attendance, and issue certificates. |
+| **Admin** | Manage events, faculty, registrations, team settings, payment references, student feedback, and final event deliverables. |
 
-Protected backend routes use authentication and role checks to restrict access to the relevant operations.
+Backend authentication and role/assignment checks protect restricted operations.
 
 ## Technology Stack
 
@@ -102,14 +114,14 @@ Protected backend routes use authentication and role checks to restrict access t
 | Frontend | HTML5, CSS3, Vanilla JavaScript |
 | Backend | Node.js, Express.js |
 | Database | SQLite |
-| Authentication | JSON Web Tokens (JWT), bcryptjs, email OTP |
+| Authentication | JWT, bcryptjs, email OTP |
 | Email | Nodemailer |
 | File uploads | Multer |
-| QR code generation | qrcode |
+| QR codes | qrcode |
 | Reports | PDFKit, docx |
-| Conversational AI | OpenAI-compatible Chat Completions API |
+| AI integration | OpenAI-compatible Chat Completions API |
 
-The Express server serves both the frontend files and backend API. The current frontend does not require a separate framework build step.
+The Express server serves the frontend and backend API from the same application. The frontend does not require a separate framework build step.
 
 ## Project Structure
 
@@ -120,47 +132,29 @@ Nxture-EventOS/
 ├── signup.html
 ├── student-dashboard.html
 ├── faculty-dashboard.html
+├── coordinator-dashboard.html
 ├── admin-dashboard.html
 ├── certificate-verify.html
 ├── css/
-│   ├── style.css
-│   ├── login.css
-│   ├── signup.css
-│   ├── student-dashboard.css
-│   └── admin-dashboard.css
 ├── js/
-│   ├── script.js
-│   ├── login.js
-│   ├── signup.js
-│   ├── student-dashboard.js
-│   └── admin-dashboard.js
+├── uploads/                 # Runtime uploads; do not commit user files
+├── render.yaml
 └── backend/
     ├── package.json
     ├── server.js
     ├── create-admin.js
-    ├── README.md
-    └── nxture.db
+    └── README.md
 ```
 
-The backend uses `backend/nxture.db` as its SQLite database. Uploaded event media and related assets are stored under the project-level `uploads/` directory at runtime.
+The SQLite database and uploaded files are runtime data. They should not be treated as source-code assets or committed to the repository.
 
-## Prerequisites
+## Run Locally
 
-Install the following before running the project:
+### Prerequisites
 
-- [Node.js](https://nodejs.org/) (LTS version recommended)
-- npm (included with Node.js)
-- [Git](https://git-scm.com/)
-
-Verify your installation:
-
-```bash
-node --version
-npm --version
-git --version
-```
-
-## Installation and Setup
+- Node.js (LTS recommended)
+- npm
+- Git
 
 ### 1. Clone the repository
 
@@ -178,45 +172,33 @@ npm install
 
 ### 3. Configure environment variables
 
-Create a file named `.env` inside the `backend/` directory. See [Environment Variables](#environment-variables) below.
+Create a `.env` file inside `backend/`. See [Environment Variables](#environment-variables).
 
-### 4. Create the initial admin account
+### 4. Create an administrator account
 
-For local development, run the admin creation script from inside the `backend/` directory:
+For local development:
 
 ```bash
 node create-admin.js
 ```
 
-For Render deployment, set `BOOTSTRAP_ADMIN_FIRST_NAME`, `BOOTSTRAP_ADMIN_LAST_NAME`, `BOOTSTRAP_ADMIN_EMAIL`, and `BOOTSTRAP_ADMIN_PASSWORD` in the service environment before the first startup. The backend creates the initial admin only when the persistent database contains no admin account. Use a password of at least 12 characters. After the first successful startup, remove the `BOOTSTRAP_ADMIN_*` values from Render. Existing admin accounts are never overwritten. `BOOTSTRAP_ADMIN_COLLEGE` is optional and defaults to ATME College of Engineering.
-
-### 5. Start the application
-
-From the `backend/` directory:
+### 5. Start the server
 
 ```bash
 npm start
 ```
 
-The development script runs the same server:
+For development:
 
 ```bash
 npm run dev
 ```
 
-### 6. Open the application
-
-Visit:
-
-```text
-http://localhost:5000
-```
-
-The Express backend serves the landing page and the application routes from the same origin.
+Open **http://localhost:5000** in your browser.
 
 ## Environment Variables
 
-Create `backend/.env`:
+Example `backend/.env`:
 
 ```env
 PORT=5000
@@ -225,160 +207,113 @@ EMAIL_SERVICE=gmail
 EMAIL_USER=your_email_address
 EMAIL_PASS=your_email_app_password
 AI_API_KEY=your_ai_provider_api_key
-AI_MODEL=gemini-3.8-flash
+AI_MODEL=your_available_gemini_model
 AI_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai
 ```
 
-| Variable | Description |
+| Variable | Purpose |
 |---|---|
-| `PORT` | Express server port. Defaults to `5000`. |
-| `JWT_SECRET` | Secret used to sign JWT authentication tokens. Use a long, random, private value. |
-| `EMAIL_SERVICE` | Nodemailer email service. The backend defaults to Gmail when this is not set. |
-| `EMAIL_USER` | Email account used to send OTP and application emails. |
-| `EMAIL_PASS` | Email account app password or configured email credential. |
-| `AI_API_KEY` | Google Gemini API key. Required for AI chat and AI-authored reports; direct Gallery PDF downloads do not require it. |
-| `AI_MODEL` | Gemini model name. Suggested starting value: `gemini-3.8-flash`. Confirm availability and free-tier limits in Google AI Studio. |
-| `AI_BASE_URL` | Gemini OpenAI-compatible endpoint: `https://generativelanguage.googleapis.com/v1beta/openai`. |
-| `BOOTSTRAP_ADMIN_FIRST_NAME`, `BOOTSTRAP_ADMIN_LAST_NAME`, `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD` | Optional one-time first-admin bootstrap settings for a fresh deployment. Remove them after the admin is created. |
-| `BOOTSTRAP_ADMIN_COLLEGE` | Optional college name for the initial admin; defaults to ATME College of Engineering. |
+| `PORT` | HTTP server port; defaults to `5000`. |
+| `JWT_SECRET` | Private secret used to sign authentication tokens. |
+| `EMAIL_SERVICE` | Nodemailer email service configuration. |
+| `EMAIL_USER` | Sender email account. |
+| `EMAIL_PASS` | Sender email credential/app password. |
+| `AI_API_KEY` | API key for AI chat and AI-assisted reports. |
+| `AI_MODEL` | Model identifier supported by the configured provider. |
+| `AI_BASE_URL` | OpenAI-compatible API base URL for the AI provider. |
+| `BOOTSTRAP_ADMIN_FIRST_NAME` | Optional first-admin bootstrap setting for a fresh deployment. |
+| `BOOTSTRAP_ADMIN_LAST_NAME` | Optional first-admin bootstrap setting for a fresh deployment. |
+| `BOOTSTRAP_ADMIN_EMAIL` | Optional first-admin email for a fresh deployment. |
+| `BOOTSTRAP_ADMIN_PASSWORD` | Optional first-admin password for a fresh deployment. |
+| `BOOTSTRAP_ADMIN_COLLEGE` | Optional college name for the initial admin. |
 
-Email credentials are required for the email OTP workflows. For Gmail, use an app password where applicable. AI credentials are required for the conversational assistant and report generation. Add these variables to both local `backend/.env` and your hosting provider's environment settings. Never commit `.env` or publish credentials.
+For a first Render deployment, the optional `BOOTSTRAP_ADMIN_*` values can create the first administrator when the database has no admin. Remove the bootstrap credentials after successful account creation. Existing admin accounts should not be overwritten.
 
-## Creating the First Admin
+Keep secrets in local environment files or hosting-provider environment settings. Never commit credentials or real user data.
 
-The repository includes an interactive script:
+## Core Workflows
 
-```bash
-cd backend
-node create-admin.js
-```
+### Event publication and registration
 
-The script asks for the administrator's first name, last name, email, college, and password. The password must contain at least eight characters and is hashed before it is stored.
+1. Admin creates an event and configures its schedule, eligibility, participation scope, registration window, fee, and other details.
+2. Admin selects individual or team-based registration.
+3. The event is published.
+4. Eligible students discover the event and register.
 
-Keep the admin credentials private. Do not put real passwords in source code, screenshots, issue reports, or this README.
+### Team registration
 
-## Application Workflows
+1. A student creates a team as captain for a team-based event.
+2. The captain searches for existing eligible student accounts and sends invitations.
+3. Invited students accept or decline.
+4. The backend validates team size, event eligibility, and duplicate event membership.
+5. The captain and accepted members receive their event registration records.
 
-### Student account registration
+The configured team size includes the captain.
 
-1. Open the signup page and choose the student account type.
-2. Enter the requested student and college information.
-3. Request an OTP to the email address.
-4. Verify the OTP.
-5. Complete account creation and sign in.
+### Event phases and participant submissions
 
-### Event creation and publication
+1. Faculty or an assigned coordinator creates/updates event phases, instructions, requirements, and deadlines.
+2. Phase information is displayed in the registered participant's **My Event Tasks** area.
+3. Individual participants submit their own deliverables.
+4. For team events, the team captain submits deliverables on behalf of the team.
+5. Participants can review submission history and available evaluation feedback.
 
-1. An administrator signs in to the admin dashboard.
-2. The administrator creates an event and supplies its actual information.
-3. The event can include a category, poster, date, time, venue, capacity, participation scope, eligibility, rules, prizes, fee, and registration window.
-4. Organizers can configure phases for multi-stage events.
-5. Students see events made available to their account according to the event's participation scope.
+### Faculty review and evaluation
 
-### Event registration and payment reference
+1. Faculty reviews phase submissions, files, timestamps, team rosters, and progress.
+2. Faculty records marks and evaluation remarks where applicable.
+3. Coordinators can monitor submissions but do not replace faculty evaluation authority.
+4. Students can view available evaluation results and feedback in their workspace.
 
-1. A student opens an event and reviews its details.
-2. The student submits the registration.
-3. For a paid event, the event page can display the organizer's payment QR.
-4. After making the payment externally, the student submits the transaction/UTR reference.
-5. The submitted reference and payment status can be reviewed by the administrator.
+### Attendance, certificates, and reports
 
-### Attendance and certificate issuance
+1. Faculty records attendance using the assigned event workflow and QR check-in where applicable.
+2. Faculty issues certificate records.
+3. Participants can access certificate information and verify certificates using the verification page.
+4. Authorized admins and assigned faculty can download event reports. AI-generated reports require valid AI service configuration.
 
-1. Faculty opens the assigned event and participant information.
-2. Attendance is marked through the faculty dashboard, including the QR scan/check-in flow.
-3. Faculty can issue a certificate record after attendance is recorded.
-4. A certificate can be checked through the public verification page using its verification code.
+## Deployment and Data Storage
 
-### Event phases and results
+The repository includes a Render Blueprint in `render.yaml`. The application can be deployed as a Node.js web service connected to this repository.
 
-1. An organizer adds event phases, such as preliminary, evaluation, and final rounds.
-2. Phase status and details can be updated through event management.
-3. When results are published, registered students can view the update through the student dashboard and in-app notifications.
+### Important: current database and file storage
 
-### Event gallery and PDF reports
+- The current application version uses **SQLite**. It has **not yet been migrated to Supabase PostgreSQL**.
+- Uploaded event files and media are stored on the server filesystem unless a separate object-storage integration is configured.
+- Render Free web services use an **ephemeral filesystem**. SQLite database files and locally uploaded files can be lost when the service restarts, is redeployed, or its instance is replaced.
+- A custom domain does not provide database or file storage.
+- For durable production data, use persistent storage or migrate the database to a managed database such as Supabase PostgreSQL, and use durable object storage for uploaded files.
+- The planned SQLite-to-Supabase migration is a separate task and should be developed on its own feature branch. Do not assume it is already implemented.
 
-- Admins can upload, publish/hide, and delete photos for events belonging to their college.
-- Faculty can perform the same actions only for events assigned to them.
-- Students can view published photos for events available to their participation scope; they cannot upload, change, or delete gallery content.
-- Admins and assigned faculty can download a professionally formatted, multi-page PDF event report directly from the Event Gallery. This report is generated from SQLite records and works independently of the AI provider.
-- Admins and assigned faculty can also ask the AI assistant to generate customised PDF or Word reports from the selected event's database records. The Gallery download is retained as a fallback if AI services are unavailable.
-- Gallery images use the configured `UPLOAD_DIR`. On Render, keep this on the persistent disk mount (`/var/data/uploads`) or replace local storage with a durable object-storage provider before scaling to multiple instances.
+Before deploying a new version, back up the database and important uploaded files. Do not rely on a Git repository copy of a database as a production backup.
 
-## API Overview
+### Custom domain
 
-The backend exposes REST-style endpoints under `/api`.
+A custom domain can be connected through the hosting provider's domain settings and DNS records. The domain registrar and hosting provider are separate services. Subdomains can point to separate application deployments when configured in DNS and the respective hosting providers.
 
-| Area | Routes |
-|---|---|
-| Authentication | `POST /api/auth/send-otp`, `POST /api/auth/verify-otp`, `POST /api/auth/register`, `POST /api/auth/login/request-otp`, `POST /api/auth/login/verify-otp`, `POST /api/auth/login` |
-| Admin | `GET /api/admin/dashboard`, `GET/POST /api/admin/faculty`, `POST /api/admin/events`, `PUT /api/admin/events/:id`, `PATCH /api/admin/events/:id/status`, `DELETE /api/admin/events/:id` |
-| Registrations and payments | `POST /api/student/events/:eventId/register`, `POST /api/admin/registrations/:registrationId/payment` |
-| Event phases | `GET/PUT /api/admin/events/:id/phases`, `PATCH /api/admin/events/:id/phases/:phaseId/result` |
-| Student | `GET /api/student/dashboard`, `GET /api/student/notifications`, `POST /api/student/notifications/read` |
-| Faculty | `GET /api/faculty/dashboard`, `POST /api/faculty/events/:eventId/attendance`, `POST /api/faculty/scan-qr`, `POST /api/faculty/events/:eventId/certificate` |
-| Certificates | `GET /api/certificates/verify/:code` |
-| Assistant | `POST /api/ai-assistant`, `POST /api/student/ai-assistant`, `GET /api/ai-reports/:reportId` |
-| Event gallery | `GET/POST /api/events/:eventId/gallery`, `PATCH/DELETE /api/events/:eventId/gallery/:photoId` |
-| PDF reports | `GET /api/reports/events/:eventId.pdf` (admin or assigned faculty only) |
-| Health check | `GET /api/health` |
+## Important Security and Operations Notes
 
-For request payloads, validation rules, and authorization requirements, refer to the route handlers in `backend/server.js`.
-
-## Important Notes and Current Limitations
-
-- **Payment gateway:** Paid-event registration currently supports displaying an organizer-provided payment QR and recording the student's transaction/UTR reference. This is not an integrated payment gateway, and the application does not automatically confirm bank transactions. An administrator reviews and updates the payment status.
-- **Email delivery:** OTP and application emails depend on valid email settings in `backend/.env`.
-- **AI assistant:** The in-app assistant is designed to answer questions using information available in the NXTURE application. Its responses depend on the backend implementation and any configured AI service. It should not be described as an unrestricted general-purpose AI model.
-- **Database:** SQLite is used by the current version. For deployment, ensure the database file is stored on persistent storage and backed up regularly.
-- **Uploads:** The backend creates upload directories at runtime. A deployment environment must allow file writes and preserve uploaded files.
-- **Production deployment:** Before public production use, configure a strong JWT secret, enable HTTPS, protect email credentials, review upload validation and rate limiting, and establish database/file backups.
-
-
-## Render Deployment (Initial Hosting)
-
-The repository includes a Render Blueprint in `render.yaml`. Since the deployment changes have been merged, use the `main` branch for the production deployment.
-
-1. Ensure the latest deployment-ready code is merged into the repository's `main` branch.
-2. Open the Render Dashboard and choose **New → Blueprint**. Connect `naveengowda11/Nxture-EventOS` and select `main` as the branch.
-3. Render reads `render.yaml` and provisions the Node web service with the backend working directory.
-4. The blueprint configures:
-   - `NODE_ENV=production`
-   - a generated `JWT_SECRET`
-   - SQLite database path `/var/data/nxture.db`
-   - upload directory `/var/data/uploads`
-   - a 1 GB persistent disk mounted at `/var/data`
-   - `/api/health` as the health-check endpoint
-5. After deployment, verify the service health endpoint and test student, faculty, and admin sign-in before sharing the URL.
-
-**Important:** Render's free web services have ephemeral filesystems and cannot attach persistent disks. This blueprint uses the Starter web-service plan because the current application uses SQLite and local upload storage. The persistent disk is billed separately. Do not downgrade to a free instance while relying on local SQLite/uploads, or data can be lost on restart, spin-down, or deploy.
-
-### Custom domain (later)
-
-When the Render URL is working:
-
-1. Open the Render web service → **Settings → Custom Domains**.
-2. Add the domain you purchased (for example, the root domain and/or `www` hostname).
-3. Copy the DNS records Render displays into your domain registrar's DNS settings.
-4. Wait for DNS propagation, then verify the domain in Render. Render provisions and renews TLS certificates and redirects HTTP to HTTPS.
-
-Keep the Render `onrender.com` address active as a fallback. Do not hardcode the future custom domain into API calls; use same-origin relative API paths wherever possible.
+- Paid-event registration records a payment QR/transaction reference; it is not an integrated payment gateway and does not automatically verify bank transfers.
+- Email OTP delivery depends on valid email-provider credentials and hosting-provider network support.
+- AI chat and AI-generated reports depend on valid provider credentials, model availability, and usage limits.
+- Protect JWT secrets, email credentials, AI keys, and bootstrap administrator credentials.
+- Use HTTPS for public deployments.
+- Back up the database and uploaded files before migrations or major deployments.
+- Do not commit `.env`, database files containing user data, or private uploads.
 
 ## Contributors
 
 ### Naveen Kumar B
-**Co-Developer** · Computer Science & Engineering (Data Science), Third Year  
+**Co-Developer** · Computer Science & Engineering (Data Science)  
 ATME College of Engineering
 
 ### Yashwin Gowda K
-**Co-Developer** · Computer Science & Engineering (Data Science), Third Year  
+**Co-Developer** · Computer Science & Engineering (Data Science)  
 ATME College of Engineering
 
-Both contributors have equal involvement in product planning, UI/UX design, frontend development, backend development, database design, integration, and testing.
+Both contributors work across product planning, UI/UX, frontend and backend development, database design, integration, and testing.
 
 ## Support
-
-For project-related queries:
 
 **Email:** [help.nexture@gmail.com](mailto:help.nexture@gmail.com)
 
