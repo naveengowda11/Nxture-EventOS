@@ -229,6 +229,12 @@ async function loadDashboardData() {
 
     const data = await response.json();
 
+    if (data.profile && data.profile.role === "student") {
+      state.user = data.profile;
+      localStorage.setItem("nxture_user", JSON.stringify(data.profile));
+      renderUser(data.profile);
+    }
+
     state.events = Array.isArray(data.events) ? data.events : [];
     state.registrations = Array.isArray(data.registrations) ? data.registrations : [];
     state.attendance = Array.isArray(data.attendance) ? data.attendance : [];
