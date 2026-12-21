@@ -120,7 +120,7 @@ function openEventModal(id){
   const teamMode=event.registrationMode==="team";const teamPanel=document.getElementById("student-team-registration"),createTeamButton=document.getElementById("student-team-create"),individualButton=document.getElementById("student-modal-register");teamPanel.hidden=!teamMode;individualButton.hidden=teamMode;createTeamButton.hidden=!teamMode;document.getElementById("student-team-content").innerHTML="";document.getElementById("student-team-search-area").hidden=true;if(teamMode)loadEventTeam(event.id);
   const submissionPanel=document.getElementById("student-phase-submission"),phaseSelect=document.getElementById("student-submission-phase"),registered=state.registrations.some(r=>String(r.eventId)===String(event.id));
   const activePhases=(event.phases||[]).filter(p=>p.status==="active"||p.status==="upcoming");
-  submissionPanel.hidden=!registered||!activePhases.length;
+  submissionPanel.hidden=teamMode||!registered||!activePhases.length;
   phaseSelect.innerHTML=activePhases.map(p=>`<option value="${p.id}">${escapeHtml(p.phaseName)}</option>`).join("");
   document.getElementById("student-submission-message").textContent="";
   document.getElementById("student-phase-submission-form").onsubmit=async ev=>{ev.preventDefault();const file=document.getElementById("student-submission-file").files[0];if(!file)return;const body=new FormData();body.append("submission",file);body.append("notes",document.getElementById("student-submission-notes").value);const msg=document.getElementById("student-submission-message");msg.textContent="Uploading…";try{const response=await fetch(`/api/student/events/${event.id}/phases/${phaseSelect.value}/submissions`,{method:"POST",headers:{Authorization:"Bearer "+localStorage.getItem("nxture_token")},body});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.message||"Unable to submit work.");msg.textContent=data.message||"Submission uploaded.";ev.currentTarget.reset();}catch(error){msg.textContent=error.message;}};
@@ -274,7 +274,50 @@ document.getElementById("logout-button").addEventListener("click", () => {
 
 async function teamApi(url,options={}){const response=await fetch(url,{...options,headers:{...(options.body instanceof FormData?{}:{"Content-Type":"application/json"}),Authorization:"Bearer "+localStorage.getItem("nxture_token"),...(options.headers||{})}});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.message||"Team request failed.");return data;}
 async function createEventTeam(){if(!currentEvent)return;const button=document.getElementById("student-team-create");button.disabled=true;try{const paymentReference=document.getElementById("student-payment-reference").value.trim();if(currentEvent.isPaid&&!paymentReference)throw new Error("Enter the payment transaction/UTR reference before creating the team.");const data=await teamApi("/api/student/events/"+currentEvent.id+"/teams",{method:"POST",body:JSON.stringify({paymentReference})});showToast(data.message);await loadEventTeam(currentEvent.id);}catch(e){showToast(e.message);}finally{button.disabled=false;}}
-async function loadEventTeam(eventId){const box=document.getElementById("student-team-content");try{const data=await teamApi("/api/student/events/"+eventId+"/team");if(!data.team){box.innerHTML="<p>You are not part of a team for this event yet. Create one to become captain.</p>";document.getElementById("student-team-create").hidden=false;return;}const isCaptain=Number(data.team.captainId)===Number(state.user?.id);const accepted=data.members.filter(m=>m.status==="accepted"),pending=data.members.filter(m=>m.status==="invited");box.innerHTML="<div><strong>Team #"+data.team.id+"</strong> · "+accepted.length+"/"+(currentEvent.teamSize||4)+" members accepted</div><ul>"+data.members.map(m=>"<li>"+escapeHtml((m.firstName||"")+" "+(m.lastName||""))+" — "+escapeHtml(m.role==="captain"?"Captain":m.status)+"</li>").join("")+"</ul>"+(isCaptain&&data.team.status==="forming"?"<button type='button' id='student-team-add-member' class='secondary-button'>＋ Invite members</button>":"")+(pending.length?"<p>"+pending.length+" invitation(s) awaiting response.</p>":"");document.getElementById("student-team-create").hidden=true;const add=document.getElementById("student-team-add-member");if(add)add.onclick=()=>{document.getElementById("student-team-search-area").hidden=false;document.getElementById("student-team-search").focus();};}catch(e){box.textContent=e.message;}}
+async function loadEventTeam(eventId){
+  const box=document.getElementById("student-team-content");
+  try{
+    const data=await teamApi("/api/student/events/"+eventId+"/team");
+    if(!data.team){
+      box.innerHTML="<p>You are not part of a team for this event yet. Create one to become captain.</p>";
+      document.getElementById("student-team-create").hidden=false;
+      return;
+    }
+    const isCaptain=Number(data.team.captainId)===Number(state.user?.id);
+    const accepted=data.members.filter(m=>m.status==="accepted");
+    const pending=data.members.filter(m=>m.status==="invited");
+    const activePhases=(currentEvent?.phases||[]).filter(p=>String(p.status).toLowerCase()==="active");
+    const phaseOptions=activePhases.map(p=>'<option value="'+Number(p.id)+'">'+escapeHtml(p.phaseName||"Phase")+'</option>').join("");
+    const submissionsData=await teamApi("/api/student/events/"+eventId+"/team/submissions");
+    const submissions=submissionsData.submissions||[];
+    const history=submissions.length?submissions.map(s=>'<div class="team-submission-row"><div><strong>'+escapeHtml(s.phaseName)+' · Version '+Number(s.submissionNumber)+'</strong><small>Submitted by '+escapeHtml(s.submittedBy)+' · '+escapeHtml(s.submittedAt)+'</small>'+(s.notes?'<p>'+escapeHtml(s.notes)+'</p>':'')+'</div><a href="'+escapeHtml(s.fileUrl)+'" target="_blank" rel="noopener">View file ↗</a></div>').join(""):'<p class="team-submission-empty">No phase deliverables submitted yet.</p>';
+    const uploadForm=isCaptain&&activePhases.length?'<form id="team-phase-submission-form" class="team-phase-form"><label>Active phase<select name="phaseId" required>'+phaseOptions+'</select></label><label>Deliverable (PDF, PPT, PPTX, DOC, DOCX or ZIP)<input name="submission" type="file" accept=".pdf,.ppt,.pptx,.doc,.docx,.zip" required></label><label>Notes (optional)<input name="notes" type="text" maxlength="500" placeholder="Add a note for the reviewers"></label><button class="primary-button" type="submit">Submit team deliverable</button><small id="team-phase-submission-message" aria-live="polite"></small></form>':(isCaptain?'<p class="team-submission-empty">No phase is currently accepting submissions. Check the phase schedule for upcoming deadlines.</p>':'<p class="team-submission-empty">Only the team captain can upload or resubmit deliverables. You can view the team submission history below.</p>');
+    box.innerHTML='<div class="team-overview"><strong>Team #'+Number(data.team.id)+'</strong><span>'+accepted.length+'/'+Number(currentEvent?.teamSize||4)+' members accepted</span><span class="team-lock-state">'+(data.team.status==="forming"?"Membership open":"Membership locked")+'</span></div><ul class="team-member-list">'+data.members.map(m=>'<li><span>'+escapeHtml((m.firstName||"")+" "+(m.lastName||""))+'</span><small>'+(m.role==="captain"?"Captain":escapeHtml(m.status))+'</small></li>').join("")+'</ul>'+(pending.length?'<p>'+pending.length+' invitation(s) awaiting response.</p>':'')+(isCaptain&&data.team.status==="forming"?'<button type="button" id="student-team-add-member" class="secondary-button">＋ Invite members</button>':'')+'<section class="team-phase-work"><h4>Team phase deliverables</h4><p>Each resubmission is saved as a new version; earlier files remain available.</p>'+uploadForm+'<div class="team-submission-history"><h5>Submission history</h5>'+history+'</div></section>';
+    document.getElementById("student-team-create").hidden=true;
+    const add=document.getElementById("student-team-add-member");
+    if(add)add.onclick=()=>{document.getElementById("student-team-search-area").hidden=false;document.getElementById("student-team-search").focus();};
+    const form=document.getElementById("team-phase-submission-form");
+    if(form)form.onsubmit=async ev=>{
+      ev.preventDefault();
+      const message=document.getElementById("team-phase-submission-message");
+      const file=form.elements.submission.files[0];
+      if(!file)return;
+      const body=new FormData();
+      body.append("submission",file);
+      body.append("notes",form.elements.notes.value);
+      message.textContent="Uploading team deliverable…";
+      const submitButton=form.querySelector("button[type=submit]");
+      submitButton.disabled=true;
+      try{
+        const phaseId=form.elements.phaseId.value;
+        const result=await teamApi("/api/student/events/"+eventId+"/phases/"+phaseId+"/team-submissions",{method:"POST",body});
+        showToast(result.message);
+        await loadEventTeam(eventId);
+      }catch(error){message.textContent=error.message;}
+      finally{submitButton.disabled=false;}
+    };
+  }catch(e){box.textContent=e.message;}
+}
 let teamSearchTimer=null;
 async function searchTeamStudents(){const input=document.getElementById("student-team-search"),box=document.getElementById("student-team-search-results"),q=input.value.trim();if(q.length<2){box.innerHTML="";return;}try{const data=await teamApi("/api/student/team-directory?q="+encodeURIComponent(q));box.innerHTML=data.students.length?data.students.map(s=>"<div style='display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #555'><span>"+escapeHtml(s.firstName+" "+s.lastName)+" · "+escapeHtml(s.studentId||s.email)+"</span><button type='button' data-student-id='"+Number(s.id)+"'>Invite</button></div>").join(""):"<p>No verified students found.</p>";box.querySelectorAll("[data-student-id]").forEach(btn=>btn.onclick=async()=>{try{const data=await teamApi("/api/student/teams/"+(await teamApi("/api/student/events/"+currentEvent.id+"/team")).team.id+"/invitations",{method:"POST",body:JSON.stringify({studentId:Number(btn.dataset.studentId)})});showToast(data.message);btn.disabled=true;btn.textContent="Invited";await loadEventTeam(currentEvent.id);}catch(e){showToast(e.message);}});}catch(e){box.textContent=e.message;}}
 async function loadTeamInvitations(){const box=document.getElementById("team-invitations-list");if(!box)return;try{const data=await teamApi("/api/student/team-invitations");box.innerHTML=data.invitations.length?data.invitations.map(i=>"<div style='display:flex;justify-content:space-between;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid rgba(255,255,255,.12)'><div><strong>"+escapeHtml(i.eventTitle)+"</strong><p>Invited by "+escapeHtml(i.captainName)+" ("+escapeHtml(i.captainEmail)+")</p></div><div><button type='button' data-invite='"+i.invitationId+"' data-action='accept'>Accept</button> <button type='button' data-invite='"+i.invitationId+"' data-action='decline'>Decline</button></div></div>").join(""):"<p>No pending invitations.</p>";box.querySelectorAll("[data-invite]").forEach(btn=>btn.onclick=async()=>{try{let paymentReference="";if(btn.dataset.action==="accept"){const invitation=data.invitations.find(x=>String(x.invitationId)===String(btn.dataset.invite));const event=state.events.find(x=>String(x.id)===String(invitation?.eventId));if(event?.isPaid){paymentReference=window.prompt("Enter your payment transaction/UTR reference for this paid event:")||"";if(!paymentReference.trim())return;}}const data=await teamApi("/api/student/team-invitations/"+btn.dataset.invite+"/respond",{method:"POST",body:JSON.stringify({action:btn.dataset.action,paymentReference})});showToast(data.message);loadTeamInvitations();if(currentEvent)loadEventTeam(currentEvent.id);}catch(e){showToast(e.message);}});}catch(e){box.textContent=e.message;}}
