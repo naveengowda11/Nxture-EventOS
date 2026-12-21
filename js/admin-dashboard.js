@@ -434,6 +434,8 @@ async function loadAdminData() {
     state.registrations = [];
     state.students = [];
     state.faculty = [];
+    state.feedback = [];
+    state.finalTeamDeliverables = [];
     state.analytics = { statusCounts: [], categoryCounts: [], paymentCounts: [], monthlyEventCounts: [], eventCategoryCounts: [], attendanceCount: 0, certificateCount: 0 };
 
     updateOverview();
