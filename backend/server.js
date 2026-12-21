@@ -454,8 +454,9 @@ async function getEventReportData(eventId){
   const participantsPromise=all("SELECT r.id,r.status AS registrationStatus,r.payment_status AS paymentStatus,r.payment_reference AS paymentReference,r.registered_at AS registeredAt,u.first_name||' '||u.last_name AS studentName,u.student_id AS studentId,u.department,u.year,CASE WHEN a.id IS NULL THEN 'Not marked' ELSE 'Present' END AS attendanceStatus,CASE WHEN c.id IS NULL THEN 'Not issued' ELSE 'Issued' END AS certificateStatus,c.verification_code AS certificateCode FROM registrations r JOIN users u ON u.id=r.student_id LEFT JOIN attendance a ON a.event_id=r.event_id AND a.student_id=r.student_id LEFT JOIN certificates c ON c.event_id=r.event_id AND c.student_id=r.student_id WHERE r.event_id=? ORDER BY r.registered_at ASC",[eventId]);
   const coordinatorsPromise=all("SELECT u.first_name||' '||u.last_name AS studentName,u.email,u.student_id AS studentId,ec.status,ec.assigned_at AS assignedAt,ec.revoked_at AS revokedAt FROM event_coordinators ec JOIN users u ON u.id=ec.student_id WHERE ec.event_id=? ORDER BY ec.assigned_at ASC",[eventId]);
   const submissionsPromise=all("SELECT p.phase_name AS phaseName,u.first_name||' '||u.last_name AS participantName,s.file_name AS fileName,s.file_url AS fileUrl,s.notes,s.submitted_at AS submittedAt,up.first_name||' '||up.last_name AS uploadedBy FROM event_submissions s JOIN event_phases p ON p.id=s.phase_id JOIN users u ON u.id=s.student_id JOIN users up ON up.id=s.uploaded_by WHERE s.event_id=? ORDER BY s.submitted_at ASC",[eventId]);
+  const teamRecordsPromise=getTeamPhaseRecords(eventId,false);
   const metricsPromise=get("SELECT (SELECT COUNT(*) FROM registrations WHERE event_id=?) AS registrations,(SELECT COUNT(*) FROM attendance WHERE event_id=?) AS attendance,(SELECT COUNT(*) FROM certificates WHERE event_id=?) AS certificates,(SELECT COUNT(*) FROM registrations WHERE event_id=? AND payment_status='verified') AS verifiedPayments,(SELECT COUNT(*) FROM registrations WHERE event_id=? AND payment_status='pending') AS pendingPayments,(SELECT COUNT(*) FROM registrations WHERE event_id=? AND payment_status='rejected') AS rejectedPayments,(SELECT COUNT(*) FROM event_gallery WHERE event_id=?) AS galleryPhotos,(SELECT COUNT(*) FROM event_gallery WHERE event_id=? AND is_published=1) AS publishedPhotos,(SELECT COUNT(*) FROM event_coordinators WHERE event_id=? AND status='active') AS activeCoordinators,(SELECT COUNT(*) FROM event_submissions WHERE event_id=?) AS submissions",[eventId,eventId,eventId,eventId,eventId,eventId,eventId,eventId,eventId,eventId]);
-  const [phases,participants,coordinators,submissions,metrics]=await Promise.all([phasesPromise,participantsPromise,coordinatorsPromise,submissionsPromise,metricsPromise]);return {event,phases,participants,coordinators,submissions,metrics};
+  const [phases,participants,coordinators,submissions,metrics,teamRecords]=await Promise.all([phasesPromise,participantsPromise,coordinatorsPromise,submissionsPromise,metricsPromise,teamRecordsPromise]);return {event,phases,participants,coordinators,submissions,metrics,teamRecords};
 }
 function reportNarrative(markdown){return String(markdown||"").split(/\r?\n/).map(x=>x.trim()).filter(Boolean).map(x=>({text:x.replace(/^#{1,3}\s*/,"").replace(/^[-*]\s+/,"• "),level:/^###\s/.test(x)?3:/^##\s/.test(x)?2:/^#\s/.test(x)?1:0}));}
 async function buildAiReport(data,result,format){
@@ -538,7 +539,7 @@ app.get("/api/ai-reports/:reportId",auth(),(req,res)=>{
 
 
 async function buildStandaloneEventReport(data){
-  const {event,phases,participants,metrics,coordinators=[],submissions=[]}=data;
+  const {event,phases,participants,metrics,coordinators=[],submissions=[],teamRecords=[]}=data;
   return new Promise((resolve,reject)=>{
     const doc=new PDFDocument({size:"A4",margin:48,bufferPages:true}),chunks=[];
     doc.on("data",chunk=>chunks.push(chunk));doc.on("error",reject);
@@ -588,6 +589,18 @@ async function buildStandaloneEventReport(data){
     section("Phase submissions");
     if(submissions.length)submissions.forEach((item,index)=>{field((index+1)+". "+item.phaseName,item.participantName+" | "+item.fileName+" | Uploaded by "+item.uploadedBy+" | "+item.submittedAt+(item.notes?" | Notes: "+item.notes:""));});
     else doc.font("Helvetica").fontSize(9).fillColor(muted).text("No phase submissions have been recorded.");
+    // Team registrations, complete rosters and all phase deliverable versions
+    if(teamRecords.length){
+      doc.addPage();doc.font("Helvetica-Bold").fontSize(20).fillColor(ink).text("Team registrations & evaluations");
+      doc.font("Helvetica").fontSize(9).fillColor(muted).text("Team membership, phase-wise deliverable history and faculty feedback");
+      teamRecords.forEach(team=>{
+        section("Team #"+team.teamId+" — "+team.captainName);
+        field("Membership status",team.status);
+        team.members.forEach(member=>field(member.role==="captain"?"Captain":"Team member",member.name+" | "+member.status+" | "+member.email+" | "+(member.studentCode||"No student ID")));
+        if(team.submissions.length)team.submissions.forEach(item=>field(item.phaseName+" · Version "+item.submissionNumber,item.fileName+" | Submitted by "+item.submittedBy+" | "+item.submittedAt+" | "+(item.evaluationStatus||"Pending evaluation")+(item.score!==null&&item.score!==undefined?" | Score: "+item.score+"/100":"")+(item.evaluationRemarks?" | Faculty feedback: "+item.evaluationRemarks:"")+(item.notes?" | Notes: "+item.notes:"")));
+        else field("Phase deliverables","No team submissions recorded.");
+      });
+    }
     // Participant register
     doc.addPage();doc.font("Helvetica-Bold").fontSize(20).fillColor(ink).text("Participant register");
     doc.font("Helvetica").fontSize(9).fillColor(muted).text(participants.length+" registration record(s) included");
