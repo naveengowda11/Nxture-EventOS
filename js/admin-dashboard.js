@@ -1,4 +1,4 @@
-const state = { events: [], registrations: [], students: [], faculty: [], feedback: [], adminProfile: null, analytics: { statusCounts: [], categoryCounts: [], paymentCounts: [], monthlyEventCounts: [], eventCategoryCounts: [] }, editingEventId: null };
+const state = { events: [], registrations: [], students: [], faculty: [], feedback: [], finalTeamDeliverables: [], adminProfile: null, analytics: { statusCounts: [], categoryCounts: [], paymentCounts: [], monthlyEventCounts: [], eventCategoryCounts: [] }, editingEventId: null };
 
 const sections = document.querySelectorAll(".admin-section");
 const navItems = document.querySelectorAll(".nav-item");
@@ -217,6 +217,14 @@ function openManageEvent(id) {
 loadAdminData(); showToast(data.message || "Event status updated.");
     } catch(error) { showToast(error.message); }
   };
+  const finalPanel=document.getElementById("manage-final-team-panel");
+  const finalContent=document.getElementById("manage-final-team-content");
+  const finalEvent=(state.finalTeamDeliverables||[]).find(x=>String(x.eventId)===String(event.id));
+  if(event.registrationMode==="team"){
+    finalPanel.hidden=false;
+    const teams=finalEvent?.teams||[];
+    finalContent.innerHTML=teams.length?teams.map(team=>'<article class="admin-team-card"><h4>Team #'+Number(team.teamId)+' · '+escapeHtml(team.captainName)+' · '+escapeHtml(team.status)+'</h4><div class="admin-team-members">'+team.members.map(m=>'<span>'+escapeHtml(m.name)+' · '+escapeHtml(m.role==="captain"?"Captain":m.status)+'</span>').join("")+'</div>'+(team.submissions.length?team.submissions.map(s=>'<div class="admin-final-file"><strong>'+escapeHtml(s.phaseName)+' · Version '+Number(s.submissionNumber)+'</strong><br><a href="'+escapeHtml(s.fileUrl)+'" target="_blank" rel="noopener">'+escapeHtml(s.fileName)+'</a><small>'+escapeHtml(s.submittedAt)+' · '+escapeHtml(s.evaluationStatus||"Pending evaluation")+(s.score!==null&&s.score!==undefined?' · Score '+Number(s.score)+'/100':'')+'</small>'+(s.evaluationRemarks?'<small>Faculty feedback: '+escapeHtml(s.evaluationRemarks)+'</small>':'')+'</div>').join(""):'<p>No final-phase deliverable submitted yet.</p>')+'</article>').join(""):'<p class="empty-state">No team registrations or final submissions are available yet.</p>';
+  }else{finalPanel.hidden=true;finalContent.innerHTML="";}
   document.getElementById("manage-event-modal").hidden = false;
   document.getElementById("edit-event-button").onclick = () => { closeManageEvent(); beginEditEvent(event); };
   document.getElementById("delete-event-button").onclick = async () => {
@@ -408,6 +416,7 @@ async function loadAdminData() {
     state.students = Array.isArray(data.students) ? data.students : [];
     state.faculty = Array.isArray(data.faculty) ? data.faculty : [];
     state.feedback = Array.isArray(data.feedback) ? data.feedback : [];
+    state.finalTeamDeliverables = Array.isArray(data.finalTeamDeliverables) ? data.finalTeamDeliverables : [];
     state.analytics = { ...(data.analytics || {}), monthlyEventCounts: data.analytics?.monthlyEventCounts || [], eventCategoryCounts: data.analytics?.eventCategoryCounts || [], attendanceCount: Number(data.attendanceCount || 0), certificateCount: Number(data.certificateCount || 0) };
 
     updateOverview();
