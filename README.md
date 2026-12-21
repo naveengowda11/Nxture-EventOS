@@ -304,7 +304,7 @@ A custom domain can be connected through the hosting provider's domain settings 
 ## Contributors
 
 ### Naveen Kumar B
-**Co-Developer** · Computer Science & Engineering (Data Science)  
+**Developer** · Computer Science & Engineering (Data Science)  
 ATME College of Engineering
 
 ### Yashwin Gowda K
