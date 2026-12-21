@@ -305,11 +305,11 @@ A custom domain can be connected through the hosting provider's domain settings 
 
 ### Naveen Kumar B
 **Developer** · Computer Science & Engineering (Data Science)  
-ATME College of Engineering
+ATME College of Engineering, Mysore
 
 ### Yashwin Gowda K
 **Co-Developer** · Computer Science & Engineering (Data Science)  
-ATME College of Engineering
+ATME College of Engineering, Mysore
 
 Both contributors work across product planning, UI/UX, frontend and backend development, database design, integration, and testing.
 
